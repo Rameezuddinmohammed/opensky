@@ -31,10 +31,10 @@ function bindScreen(
     current();
     if (displayKey(shared()) !== key) throw Error(changed);
   };
-  const bound = guard.bind(frame, (steps, current) => {
+  const bound = guard.bind(frame, (steps, current, _region, resolve) => {
     const check = () => ensureDisplay(current);
     check();
-    return act(steps, false, check);
+    return act(steps, false, check, resolve);
   });
   // Both closures consume the same one-use observation. Never grant a late
   // zoom request access to a newer screen, even one with identical pixels.

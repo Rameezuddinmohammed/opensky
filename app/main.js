@@ -39,7 +39,13 @@ const {
   spokenStop,
   whisperLanguage,
 } = require("./languages");
-const { LocalCommands, folders, programs, validate } = require("./commands");
+const {
+  LocalCommands,
+  folders,
+  programs,
+  validate,
+  namesControl,
+} = require("./commands");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
 const { Gemini } = require("./gemini");
@@ -1859,16 +1865,19 @@ function countInput() {
   }, 10);
   counting.unref?.();
 }
-async function act(steps, localOnly = false, checkCapture) {
+async function act(steps, localOnly = false, checkCapture, resolveStep) {
   validate(steps);
+  // A click by name is only ever looked up on a fresh screen, by the Guard.
+  if (steps.some(namesControl) && (localOnly || !resolveStep))
+    throw Error("Unsupported action");
   if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
     acted = true;
   const current = lesson;
   if (!current || current.editor)
-    return runBatch(steps, localOnly, undefined, checkCapture);
+    return runBatch(steps, localOnly, resolveStep, checkCapture);
   const token = epoch;
   try {
-    const result = await runBatch(steps, localOnly, undefined, checkCapture);
+    const result = await runBatch(steps, localOnly, resolveStep, checkCapture);
     if (current === lesson && token === epoch) {
       if (guard.unverified || guard.unverifiedClick) current.failed = true;
       else current.add(steps);
@@ -2054,6 +2063,8 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
     }
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
+    // Never send a click by name without its lookup. It has no point of its own.
+    if (namesControl(s)) throw Error("Unsupported action");
     const pointerInput = a.includes("click") || a === "scroll";
     physical = pointerInput || ["press", "type", "move", "open"].includes(a);
     if (voice && ownPointer && driver.typing()) guard.concurrent = true;
@@ -2517,6 +2528,7 @@ function connect() {
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
     controlRefs: config.shareControls === true,
+    namedClicks: true,
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
     bind: (frame) =>

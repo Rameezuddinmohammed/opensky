@@ -92,7 +92,7 @@ Press **Stop** in the bar or tray to end sharing. [Read the privacy notes](../SE
 
 Opensky keeps the bar in memory and runs exact commands locally. When speech becomes text on your computer, a whole built-in command runs after a 260 ms pause. A request for an AI goes out after 1.2 seconds of quiet, so a pause for thought doesn’t cut it in two, or after 0.7 seconds when Whisper hears a finished English sentence. [How it decides](fast-voice.md#what-happens-during-the-pause). For typed ChatGPT requests, it starts preparing Codex while you type. After a typed request, the model connection can stay open for 90 seconds.
 
-OpenAI Realtime sends 20 ms chunks of microphone audio and uploads a screenshot when speech starts. Opensky checks for changes locally during speech and can send an updated view at the pause. Once a complete action request passes validation, Opensky can run it while the rest of the response is still arriving. A model can request up to eight actions in a batch before it sees the next screenshot.
+OpenAI Realtime sends 20 ms chunks of microphone audio and uploads a screenshot when speech starts. Opensky checks for changes locally during speech and can send an updated view at the pause. Once a complete action request passes validation, Opensky can run it while the rest of the response is still arriving. A model can request up to eight actions in a batch before it sees the next screenshot. After a step that changes the screen, it can keep going with a click by an exact visible name. Opensky finds that control on the new screen locally and checks it like any other click, which can save a full model round trip.
 
 ## Run it yourself
 

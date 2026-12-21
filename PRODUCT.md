@@ -598,6 +598,7 @@ The Windows helper that checks where keys go stays ready between requests. **Sto
 | **ACT-15** | After an AI scroll, look for movement in the requested direction near the pointer. On Linux, check for takeover before and after each result capture. If the person moves the shared pointer, pause before reading another frame. After typing, check the field when its location is known. An unrelated change elsewhere cannot confirm either action. Check late results without sending the input again. |
 | **ACT-16** | Repeated or alternating ineffective actions pause the request. Give a specific next step. **Look again** can inspect the result of a model request but cannot replay input. A local workflow or number stays local. |
 | **ACT-17** | One window only checks the same window before and after capture and before input. Only native button presses, plain text, navigation keys, waits and marks are eligible. Keep live sharing, global shortcuts, pointer fallback, recording and copying out of this mode. |
+| **ACT-18** | After a step that changes the screen, the AI can continue in the same response with a click by an exact visible name instead of waiting for a new screenshot. Opensky looks at the front window again on this computer for up to about 3 seconds. Exactly one visible control must have that name, pass the hit test and the usual cost checks and questions. Otherwise nothing more runs and the AI gets the new screen. A newer observation or Stop ends the lookup. Not available in one window only. |
 
 ### Screens
 

@@ -6,8 +6,9 @@ const {
   center,
   pointTarget,
   findLabel,
+  findNamed,
 } = require("./map");
-const { referenceStep, usesReference } = require("../commands");
+const { referenceStep, usesReference, namesControl } = require("../commands");
 const { unsupported } = require("../window-only");
 const { cost, needsHand } = require("./cost");
 
@@ -79,6 +80,11 @@ const stale = () => {
 const needsFocus =
   "Paused · Click the window on the shared screen, then carry on.";
 
+// A click by name gives the screen about 3 seconds to show its control.
+const namedLooks = 20;
+const namedPause = 150;
+// The rest of a batch after a click by name that found no single control.
+class NamedMissing extends Error {}
 // An answer this late may be about a control that wasn't chosen yet when the
 // picture was taken.
 const late = 400;
@@ -450,7 +456,7 @@ class Guard {
   }
   // Start a read only for a command, never for idle live video. Without
   // permission to share labels, model inference starts without waiting for it.
-  async observe(frame, share = false, { named = false } = {}) {
+  async observe(frame, share = false, { named = false, adopt } = {}) {
     this.capture = null;
     if (!frame) {
       this.observation = null;
@@ -483,6 +489,7 @@ class Guard {
       focus: this.sights.get(frame) ?? null,
     });
     const capture = (this.capture = { observation: current, used: false });
+    adopt?.(capture);
     if (share !== true) {
       // An unshared map is speculative. Keep a rejection for its consumer
       // without letting a cancelled, unused lookup escape the session.
@@ -504,9 +511,12 @@ class Guard {
   bind(frame, dispatch) {
     const { capture, signal } = this;
     if (!frame || capture?.observation.frame !== frame) stale();
+    // A click by name looks at the screen again for this same plan. Only that
+    // look may replace the observation. Anything else still ends the plan.
+    let live = capture;
     const check = () => {
       signal.throwIfAborted();
-      if (this.capture !== capture) stale();
+      if (this.capture !== live) stale();
     };
     const target = (request, refs) => {
       const item = refs?.get(request.ref);
@@ -538,13 +548,33 @@ class Guard {
       }
       // The result of a click, scroll or app change cannot be the picture
       // used to choose a subsequent point. Reject the entire plan up front.
+      // A click by name has no point. It is looked up on a fresh screen.
       let changed = false;
       for (const step of steps) {
-        if (changed && step.action.includes("click"))
+        if (changed && step.action.includes("click") && !namesControl(step))
           throw Error("Paused · Waiting for a new screen.");
         changed ||= mutates(step);
       }
-      return dispatch(steps, check, region);
+      if (!steps.some(namesControl)) return dispatch(steps, check, region);
+      if (region) stale();
+      const resolve = async (step, current) => {
+        if (!namesControl(step)) return step;
+        const found = await this.named(step, current, (next) => {
+          live = next;
+        });
+        if (!found) throw new NamedMissing(step.text);
+        return found;
+      };
+      try {
+        return await dispatch(steps, check, region, resolve);
+      } catch (error) {
+        if (!(error instanceof NamedMissing)) throw error;
+        return (
+          "Stopped before clicking " +
+          JSON.stringify(error.message) +
+          ". No single visible control in the front window had that name. Nothing more ran. Inspect the new image before continuing."
+        );
+      }
     };
     // The same click has a different ref on every image. Compare its point
     // locally for providers that suppress repeats, but dispatch the ref.
@@ -556,6 +586,43 @@ class Guard {
       return [target(request, capture.refs).step];
     };
     return run;
+  }
+  // Find the one control with this name on a fresh look at the screen, for a
+  // click the AI planned before it could see that control. Every check of an
+  // ordinary click still follows, from this new observation.
+  async named(step, check, adopt) {
+    const { signal } = this;
+    for (let looks = 0; looks < namedLooks; looks++) {
+      if (looks) {
+        await this.delay(namedPause);
+        signal.throwIfAborted();
+      }
+      await check();
+      const hands = this.hands();
+      const frame = await this.read();
+      signal.throwIfAborted();
+      if (!frame) stale();
+      this.saw(frame, hands);
+      let observation;
+      await this.observe(frame, false, {
+        named: true,
+        adopt: (capture) => {
+          observation = capture.observation;
+          adopt(capture);
+        },
+      });
+      signal.throwIfAborted();
+      const items = await observation.map;
+      signal.throwIfAborted();
+      await check();
+      const item = findNamed(items ?? [], step.text);
+      if (!item || hit(items, item.x, item.y) !== item) continue;
+      if ((await this.access.run("matches", item.target)) !== true) stale();
+      signal.throwIfAborted();
+      await check();
+      return { action: "click", effect: step.effect, x: item.x, y: item.y };
+    }
+    return null;
   }
   takeFrame() {
     const cached = this.cached;

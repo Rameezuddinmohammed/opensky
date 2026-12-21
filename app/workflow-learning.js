@@ -66,6 +66,7 @@ class WorkflowLesson {
       case "type":
         return "type " + this.field("text");
       case "click":
+      case "click_name":
         return "click " + this.field("control");
       case "press":
         return shortcuts.get(step.text);
