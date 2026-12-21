@@ -1,3 +1,4 @@
+const { firstProbe, probeEvery, lastProbe, maxProbes } = require("./early");
 // The renderer sends 20 ms mono PCM16 blocks at the provider’s native rate.
 function wave(data, rate = 24000) {
   const h = Buffer.alloc(44);
@@ -44,12 +45,57 @@ class Speech {
     this.reset();
   }
   // `complete` says whether these words are a whole built-in command. It must
-  // not act on them.
-  useLocalTranscription(recognize, onPartial, complete = () => false) {
+  // not act on them. `early`, if given, can start the first built-in step of a
+  // longer request while the person is still talking: `find(text)` returns a
+  // plan or null, and `run(plan)` starts it, or returns nothing if it can't.
+  useLocalTranscription(recognize, onPartial, complete = () => false, early) {
     this.pauseBlocks = 13;
     this.recognize = recognize;
     this.onPartial = onPartial;
     this.complete = complete;
+    this.early = early;
+  }
+  discardProbe() {
+    this.probe?.controller.abort();
+    this.probe = null;
+  }
+  // Check what has been said so far for a first step that can run now.
+  startProbe() {
+    const controller = new AbortController();
+    const request = { controller };
+    this.probe = request;
+    this.probes++;
+    this.probedAt = this.parts.length;
+    this.recognize(
+      wave(Buffer.concat(this.parts), this.rate),
+      controller.signal,
+    )
+      .then((text) => {
+        if (this.probe === request) this.consider(text);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (this.probe === request) this.probe = null;
+      });
+  }
+  // Two transcripts in a row must agree on the same first step, and the
+  // person must still be talking. Only then does it start.
+  consider(text) {
+    if (!this.active || this.started || this.quiet >= this.pauseBlocks) return;
+    const plan = text && text.trim() ? this.early.find(text.trim()) : null;
+    if (!plan) {
+      this.agreed = null;
+      return;
+    }
+    if (this.agreed !== plan.key) {
+      this.agreed = plan.key;
+      return;
+    }
+    const promise = this.early.run(plan);
+    if (!promise) return;
+    // The request that follows waits for this and reports any failure.
+    promise.catch(() => {});
+    this.started = { ...plan, promise };
   }
   discardTranscript() {
     this.pending?.controller.abort();
@@ -106,6 +152,8 @@ class Speech {
   }
   // Turn what was said so far into text, on this computer only.
   hear(last) {
+    // The pause has started. Leave the local server to the real transcript.
+    this.discardProbe();
     const controller = new AbortController();
     const pending = { controller, last };
     this.pending = pending;
@@ -139,18 +187,23 @@ class Speech {
   end() {
     if (this.pending?.stale) this.discardTranscript();
     // The submitted turn now owns cancellation of the local request.
-    const { pending } = this;
+    const { pending, started } = this;
     this.pending = null;
     const audio = wave(Buffer.concat(this.parts), this.rate);
     this.reset();
     // Local transcription may still be running and may never need a picture.
     // Leave Stop in reach until the request actually asks for the screen.
     if (!this.recognize) this.prepare?.();
-    this.submit(audio, pending);
+    this.submit(audio, pending, started);
   }
   reset() {
     this.discardTranscript();
     this.discardPartial();
+    this.discardProbe();
+    this.started = null;
+    this.agreed = null;
+    this.probes = 0;
+    this.probedAt = 0;
     this.partialBlocks = 0;
     this.attempts = 0;
     this.parts = [];
@@ -195,9 +248,24 @@ class Speech {
         }
       }
       this.quiet = talking ? 0 : this.quiet + 1;
-      // Only Whisper can start early. Keep every action, screenshot and remote
-      // request behind the end of speech. Limit repeat work on the local
-      // server during longer dictation.
+      // Look for a first built-in step while the person keeps talking. Limit
+      // the extra work on the local server.
+      if (
+        this.early &&
+        talking &&
+        !this.started &&
+        !this.probe &&
+        this.probes < maxProbes &&
+        this.parts.length >= firstProbe &&
+        this.parts.length <= lastProbe &&
+        this.parts.length - this.probedAt >= probeEvery &&
+        this.early.ready?.() !== false
+      )
+        this.startProbe();
+      // Only Whisper can start early. Apart from an agreed first step above,
+      // keep every action, screenshot and remote request behind the end of
+      // speech. Limit repeat work on the local server during longer
+      // dictation.
       if (
         this.recognize &&
         this.quiet === this.pauseBlocks - 7 &&

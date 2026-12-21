@@ -24,6 +24,7 @@ const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
+const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
 
@@ -234,9 +235,9 @@ class Subscription {
         this.interrupt();
         this.status("Listening…");
       },
-      (url, pending) => {
+      (url, pending, early) => {
         const g = this.generation;
-        this.ask(null, url, pending).catch((e) => {
+        this.ask(null, url, pending, early).catch((e) => {
           if (g === this.generation) this.fail(e.message);
         });
       },
@@ -259,6 +260,7 @@ class Subscription {
             complete(text, this.shortcuts, this.language)
           );
         },
+        earlyHooks(this),
       );
     }
     this.ready = this.start();
@@ -316,9 +318,10 @@ class Subscription {
     if (this.closed) return;
     this.speech.push(bytes);
   }
-  async ask(text, audio, pending) {
+  async ask(text, audio, pending, early) {
     if (this.closed) return;
     const g = this.generation;
+    let note;
     const turnController =
       audio && this.localVoice
         ? (pending?.controller ?? new AbortController())
@@ -339,6 +342,19 @@ class Subscription {
       this.voiceTurn = null;
       if (!text) return noTranscript(this);
       this.partial?.(text);
+      if (early) {
+        // The first step already started while the person was talking.
+        const settled = await settleEarly(
+          early,
+          text,
+          this.shortcuts,
+          this.language,
+        );
+        if (this.closed || g !== this.generation) return;
+        if (settled.stop) return this.done(settled.stop);
+        text = settled.text;
+        note = earlyNote(early, text);
+      }
       const workflow = this.workflow?.(text);
       if (workflow) {
         const result = await workflow;
@@ -378,7 +394,7 @@ class Subscription {
       ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
       audio
         ? { type: "audio", url: audio }
-        : { type: "text", text, text_elements: [] },
+        : { type: "text", text: note ?? text, text_elements: [] },
     ];
     const { turn } = await this.server.request("turn/start", {
       threadId: this.threadId,

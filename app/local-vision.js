@@ -12,6 +12,7 @@ const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
 
 const { Speech, noTranscript } = require("./speech");
+const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const {
   endpoint,
   ready,
@@ -152,7 +153,7 @@ class LocalVision {
         this.interrupt();
         this.status("Listening…");
       },
-      (audio, pending) => this.ask(null, audio, pending),
+      (audio, pending, early) => this.ask(null, audio, pending, early),
       this.prepare,
       this.rate,
     );
@@ -161,6 +162,7 @@ class LocalVision {
         transcribe(audio, this.request, signal, this.language, this.tr),
       this.partial && ((text) => this.partial(text)),
       (text) => complete(text, this.shortcuts, this.language),
+      earlyHooks(this),
     );
   }
   voiceReady() {
@@ -257,7 +259,7 @@ class LocalVision {
       throw Error("The local model stopped before finishing its reply.");
     return message.content;
   }
-  async ask(text, audio, pending) {
+  async ask(text, audio, pending, early) {
     if (this.closed) return;
     this.round?.abort();
     const round = (this.round = pending?.controller ?? new AbortController());
@@ -270,6 +272,18 @@ class LocalVision {
         if (signal.aborted) return;
         if (!text) return noTranscript(this);
         this.partial?.(text);
+        if (early) {
+          // The first step already started while the person was talking.
+          const settled = await settleEarly(
+            early,
+            text,
+            this.shortcuts,
+            this.language,
+          );
+          if (signal.aborted) return;
+          if (settled.stop) return this.done(settled.stop);
+          text = settled.text;
+        }
         const workflow = this.workflow?.(text);
         if (workflow) {
           const result = await workflow;
@@ -300,6 +314,8 @@ class LocalVision {
       const { studio } = this;
       const dialogue =
         !target && conversation(text, this.history, this.preferences);
+      // The model should know what already ran while the person was talking.
+      if (early && !target && !dialogue) text = earlyNote(early, text);
       const messages =
         dialogue ||
         (target

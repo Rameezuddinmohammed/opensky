@@ -415,6 +415,8 @@ On a Mac and on Windows, voice works as soon as you install Opensky. A speech pr
 
 **When it thinks you’re done.** A whole local shortcut such as “Scroll down” can run after 0.26 seconds of quiet. For longer requests Opensky gives you 1.2 seconds to find the next word. If the AI gets a voice clip directly, Opensky waits 1.2 seconds, or 0.9 seconds with ChatGPT’s **Fast** mode.
 
+**Starting while you talk.** When Whisper turns your speech into text locally and your request starts with opening a listed app or folder, or with a scroll, Opensky can do that part while you’re still talking. Say “Open Chrome and search for flights to Goa”, and Chrome starts opening as you say “search for flights”. The rest still waits for the pause and goes to your AI as usual, with a note that Chrome is already open. This only happens in English for now, only after two transcripts in a row agree on the first part, and never for a click, typing or a key. If the rest sounds like a change of mind, such as “no, wait”, nothing starts early. If the finished sentence doesn’t start the same way, Opensky does nothing more and asks you to say the rest again.
+
 **Stopping by voice.** When Whisper turns your speech into text locally, say “Stop” or “Stop listening” on its own. Opensky waits for the end of the sentence so you can still say “Stop the video”. During a spoken approval, “Stop” declines that action. Press **Stop** to end the session immediately, including when the AI hears you directly or speech recognition misses a word.
 
 ### Rules
@@ -433,6 +435,7 @@ On a Mac and on Windows, voice works as soon as you install Opensky. A speech pr
 | **VOICE-10** | While you pause in the middle of a request, the bar keeps listening and Stop stays in reach. Nothing goes to an AI until the pause is over. A live voice connection hears you the whole time, and decides by itself when you’re done. |
 | **VOICE-11** | Releasing the screen after a request leaves the microphone alone, even if it’s still starting. If the cancelled request was still opening the screen, the next request can start immediately. A late screen belongs only to the cancelled request and is released. Stop releases both the screen and the microphone. |
 | **VOICE-12** | A final, standalone local voice command to stop ends the current session without a new picture, model request or desktop action. A partial transcript, typed message or late result from an older turn cannot trigger it. |
+| **VOICE-13** | Only the first part of a spoken request can start before the pause, only when it opens a listed app or folder or scrolls, and only after two local transcripts in a row agree on it while you are still talking. It never clicks, types, presses a key or sends anything to an AI early. It doesn’t start while you review an action, record a workflow, check a result, use numbers or share one window, or while another action runs. The rest of the request waits for the pause. If that first part fails or is stopped, or the finished sentence starts differently, nothing more runs. |
 
 ### Screens
 
