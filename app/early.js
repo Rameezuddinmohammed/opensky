@@ -90,6 +90,28 @@ function earlyNote(early, rest) {
   return `Already done while I was speaking: ${early.clause}. Now do only this: ${rest}`;
 }
 
+// Whether a transcript sounds like a whole sentence, so a shorter pause can
+// end it. Whisper ends almost everything with a full stop, so look at the
+// last word too: “open Chrome and.” is someone still thinking. English only;
+// other languages keep the full pause.
+const trailing = new Set(
+  "and or but then so because if when while to the a an my your his her their our this that these those for with of in on at from by into about like um uh er hmm also".split(
+    " ",
+  ),
+);
+function finished(text, language = "auto") {
+  if (!english(language)) return false;
+  const words = text.trim();
+  if (!/[.!?]["')\]]*$/.test(words) || /\.\.\.$|…$/.test(words)) return false;
+  const last = words
+    .toLowerCase()
+    .replace(/[^a-z' ]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .pop();
+  return !!last && !trailing.has(last);
+}
+
 // The hooks a client gives Speech. The app decides through `canActEarly`
 // whether a step may start now; without it, nothing runs early.
 function earlyHooks(client) {
@@ -98,6 +120,7 @@ function earlyHooks(client) {
     // Don't spend local Whisper time on checks that can't lead anywhere.
     ready: allowed,
     find: (text) => earlyPlan(text, client.shortcuts, client.language),
+    finished: (text) => finished(text, client.language),
     run: (plan) => {
       if (!allowed()) return;
       return client.act(validate([plan.step]), true).then((result) => {
@@ -111,6 +134,7 @@ function earlyHooks(client) {
 module.exports = {
   earlyHooks,
   earlyPlan,
+  finished,
   settleEarly,
   earlyNote,
   firstProbe,

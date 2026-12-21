@@ -16,10 +16,83 @@ function wave(data, rate = 24000) {
   h.writeUInt32LE(data.length, 40);
   return "data:audio/wav;base64," + Buffer.concat([h, data]).toString("base64");
 }
+// In a quiet room, anything above this level can be speech.
+const minimumPower = 380 ** 2;
+function power(data) {
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 2) sum += data.readInt16LE(i) ** 2;
+  return sum / (data.length / 2);
+}
 function isLoud(data) {
-  let power = 0;
-  for (let i = 0; i < data.length; i += 2) power += data.readInt16LE(i) ** 2;
-  return power > (data.length / 2) * 380 ** 2;
+  return power(data) > minimumPower;
+}
+// Steady sound around the microphone, like a fan, an air conditioner, rain or
+// music, sets its own level. Speech has to stand clearly above it. The level
+// is the quietest moment of the last three seconds. Even fast speech has
+// quiet moments between words, so a voice or a bang doesn't raise it, and it
+// falls again as soon as the room gets quieter. Sound that never drops for
+// three seconds becomes the new background.
+const backgroundRatio = 4;
+const backgroundWindow = 25;
+const backgroundWindows = 2;
+class Background {
+  constructor() {
+    this.level = 0;
+    this.lows = [];
+    this.low = Infinity;
+    this.count = 0;
+  }
+  add(value) {
+    this.low = Math.min(this.low, value);
+    if (++this.count < backgroundWindow) return;
+    this.lows.push(this.low);
+    if (this.lows.length > backgroundWindows) this.lows.shift();
+    this.low = Infinity;
+    this.count = 0;
+    // Fall at once, rise only after three full seconds.
+    const low = Math.min(...this.lows);
+    if (this.lows.length === backgroundWindows || low < this.level)
+      this.level = low;
+  }
+  loud(value) {
+    return value > Math.max(minimumPower, this.level * backgroundRatio);
+  }
+}
+// A voice has a pitch: the sound repeats every 2.5 to 14 ms. Hiss, fans,
+// typing, clicks and bangs don't. Look for that repeat at about 8 kHz, over
+// this block and the one before it.
+function pitch(data, before, rate) {
+  const step = Math.max(1, Math.round(rate / 8000));
+  const count = Math.floor(data.length / 2 / step);
+  const x = new Float32Array(before.length + count);
+  x.set(before);
+  for (let i = 0; i < count; i++) {
+    let sum = 0;
+    for (let j = 0; j < step; j++) sum += data.readInt16LE((i * step + j) * 2);
+    x[before.length + i] = sum / step;
+  }
+  const near = Math.round(rate / step / 400);
+  const far = Math.min(Math.round(rate / step / 70), x.length >> 1);
+  let best = 0;
+  let dip = 1;
+  let low = 1;
+  for (let lag = near; lag <= far; lag++) {
+    let both = 0;
+    let first = 0;
+    let second = 0;
+    for (let i = 0; i + lag < x.length; i++) {
+      both += x[i] * x[i + lag];
+      first += x[i] * x[i];
+      second += x[i + lag] * x[i + lag];
+    }
+    const match = first && second ? both / Math.sqrt(first * second) : 0;
+    low = Math.min(low, match);
+    if (match > best) [best, dip] = [match, low];
+  }
+  // Rumble also matches itself at short delays, but the match only fades as
+  // the delay grows. A voice falls away and comes back at its pitch.
+  const voiced = best > 0.5 && (best - dip > 0.25 || best > 0.99);
+  return { voiced, samples: x.subarray(x.length - count) };
 }
 function noTranscript(client) {
   // Clear any provisional words so they don't look like an accepted command.
@@ -33,6 +106,12 @@ function noTranscript(client) {
 // for the beginning of the next word to register.
 const thinkingBlocks = 60;
 const onsetBlocks = 4;
+// A finished sentence needs a shorter pause than one that trails off.
+const finishedBlocks = 35;
+// Speech starts with at least this many blocks with a pitch among the last
+// few loud ones.
+const voicedBlocks = 3;
+const bits = (n) => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1) + ((n >> 3) & 1);
 class Speech {
   constructor(start, submit, prepare, rate = 24000) {
     this.rate = rate;
@@ -42,6 +121,9 @@ class Speech {
     this.prepare = prepare;
     this.start = start;
     this.submit = submit;
+    // Keep what the room sounds like across requests.
+    this.background = new Background();
+    this.before = new Float32Array(0);
     this.reset();
   }
   // `complete` says whether these words are a whole built-in command. It must
@@ -180,7 +262,11 @@ class Speech {
     if (!pending.settled || pending.stale) return;
     const { text, error, last } = pending;
     if (text) {
-      if (this.complete(text)) this.end();
+      if (
+        this.complete(text) ||
+        (this.quiet >= finishedBlocks && this.early?.finished?.(text))
+      )
+        this.end();
     } else if (last || error?.cause?.name === "TimeoutError") this.end();
     else this.hear(true);
   }
@@ -208,18 +294,28 @@ class Speech {
     this.attempts = 0;
     this.parts = [];
     this.loud = 0;
+    // Which of the last few blocks had a pitch, newest in the lowest bit.
+    this.voiced = 0;
     this.quiet = 0;
     this.active = false;
   }
   push(bytes) {
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
-    const loud = isLoud(data);
+    const level = power(data);
+    this.background.add(level);
+    const loud = this.background.loud(level);
     this.parts.push(data);
     if (!this.active) {
       if (this.parts.length > 14) this.parts.shift();
+      // Only check for a pitch while it might be the start of speech.
+      const sound = loud ? pitch(data, this.before, this.rate) : null;
+      this.before = sound?.samples ?? new Float32Array(0);
       this.loud = loud ? this.loud + 1 : 0;
-      if (this.loud >= onsetBlocks) {
+      this.voiced =
+        ((this.voiced << 1) | (sound?.voiced ? 1 : 0)) &
+        ((1 << onsetBlocks) - 1);
+      if (this.loud >= onsetBlocks && bits(this.voiced) >= voicedBlocks) {
         const prefix = this.parts;
         this.start();
         this.parts = prefix;
@@ -281,4 +377,12 @@ class Speech {
     }
   }
 }
-module.exports = { Speech, wave, isLoud, noTranscript };
+module.exports = {
+  Speech,
+  Background,
+  wave,
+  isLoud,
+  pitch,
+  power,
+  noTranscript,
+};

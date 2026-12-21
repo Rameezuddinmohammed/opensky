@@ -9,6 +9,7 @@ const guard = require("../app/input-guard");
 const { Access } = require("../app/controls/platform");
 const { createKeys } = require("../app/controls/windows");
 const visibility = require("../app/visibility");
+const { finished } = require("../app/early");
 const { Subscription } = require("../app/codex");
 const { windowsApps, openWindowsApp } = require("../app/windows-apps");
 
@@ -1592,7 +1593,9 @@ test("only a final standalone spoken Stop closes the session before any picture 
     client.server = async () => "unused";
     desk.picture = t.mock.fn(() => "data:image/jpeg;base64,YWJj");
     push(10, true);
-    push(59);
+    // A finished English sentence needs a shorter pause.
+    const pause = finished(words) ? 35 : 60;
+    push(pause - 1);
     await new Promise(setImmediate);
     assert.equal(desk.api.voice, true, words);
     push(1);
