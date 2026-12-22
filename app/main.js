@@ -2528,7 +2528,8 @@ function connect() {
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
     controlRefs: config.shareControls === true,
-    namedClicks: true,
+    // One window only rejects a click by name, so don't offer it there.
+    namedClicks: config.oneWindow !== true,
     observe: (frame, share = true) =>
       guard.observe(frame, share && config.shareControls === true),
     bind: (frame) =>
