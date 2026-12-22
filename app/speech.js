@@ -28,10 +28,10 @@ function isLoud(data) {
 }
 // Steady sound around the microphone, like a fan, an air conditioner, rain or
 // music, sets its own level. Speech has to stand clearly above it. The level
-// is the quietest moment of the last three seconds. Even fast speech has
+// is the quietest moment of the last second. Even fast speech has
 // quiet moments between words, so a voice or a bang doesn't raise it, and it
 // falls again as soon as the room gets quieter. Sound that never drops for
-// three seconds becomes the new background.
+// a whole second becomes the new background.
 const backgroundRatio = 4;
 const backgroundWindow = 25;
 const backgroundWindows = 2;
@@ -49,7 +49,7 @@ class Background {
     if (this.lows.length > backgroundWindows) this.lows.shift();
     this.low = Infinity;
     this.count = 0;
-    // Fall at once, rise only after three full seconds.
+    // Fall at once, rise only after a full second (two half-second windows).
     const low = Math.min(...this.lows);
     if (this.lows.length === backgroundWindows || low < this.level)
       this.level = low;
