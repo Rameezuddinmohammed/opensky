@@ -731,6 +731,7 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
+      "askStronger",
     ].includes(name)
   )
     stop();
