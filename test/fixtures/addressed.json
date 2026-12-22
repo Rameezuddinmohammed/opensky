@@ -1,0 +1,59 @@
+{
+  "note": "Made-up transcripts in the style local Whisper writes them. forMe says whether the speaker meant Opensky. Used by npm run bench:voice and test/for-me.test.js.",
+  "cases": [
+    { "text": "Open Spotify.", "forMe": true },
+    { "text": "Scroll down a bit.", "forMe": true },
+    { "text": "Click send.", "forMe": true },
+    { "text": "Find the cheapest flight to Goa next Friday.", "forMe": true },
+    { "text": "What's on my screen right now?", "forMe": true },
+    { "text": "Can you open my email?", "forMe": true },
+    { "text": "Reply to Priya and say I'll be there at five.", "forMe": true },
+    {
+      "text": "Compare these two laptops and tell me which is cheaper.",
+      "forMe": true
+    },
+    { "text": "Where is the export button?", "forMe": true },
+    { "text": "Please type my address in that box.", "forMe": true },
+    { "text": "Stop.", "forMe": true },
+    { "text": "Wait, not that one.", "forMe": true },
+    { "text": "Never mind.", "forMe": true },
+    { "text": "Summarize this article for me.", "forMe": true },
+    { "text": "Turn the volume down.", "forMe": true },
+    { "text": "I need the invoice from last month.", "forMe": true },
+    { "text": "Play the next video.", "forMe": true },
+    { "text": "How do I change the font here?", "forMe": true },
+    { "text": "Go back.", "forMe": true },
+    { "text": "Zoom in on that chart.", "forMe": true },
+    { "text": "Mom, can you get the door?", "forMe": false },
+    { "text": "Hey Rahul, are you coming tonight?", "forMe": false },
+    { "text": "Dad, I'll call you back.", "forMe": false },
+    { "text": "Can you pass me the charger, bro?", "forMe": false },
+    { "text": "Priya, did you send the slides?", "forMe": false },
+    {
+      "text": "So he said he was going to quit, and then he just left.",
+      "forMe": false
+    },
+    { "text": "She told me the meeting moved to Thursday.", "forMe": false },
+    { "text": "Uh huh.", "forMe": false },
+    { "text": "Hmm.", "forMe": false },
+    { "text": "Haha, yeah.", "forMe": false },
+    {
+      "text": "Hello, how are you? Yes, it's me, I'm just at my desk.",
+      "forMe": false
+    },
+    {
+      "text": "Scientists say the new findings could change how we think about the early universe, with several teams now racing to confirm the results before the end of the year and others urging caution.",
+      "forMe": false
+    },
+    {
+      "text": "In tonight's episode the chef travels across the coast of Kerala, tasting street food, visiting spice markets and learning recipes passed down through generations of local families.",
+      "forMe": false
+    },
+    {
+      "text": "They were saying the traffic on the outer ring road is terrible today.",
+      "forMe": false
+    },
+    { "text": "Babe, dinner's ready.", "forMe": false },
+    { "text": "Guys, keep it down a little.", "forMe": false }
+  ]
+}

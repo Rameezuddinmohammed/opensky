@@ -102,6 +102,7 @@ const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive, strongerModel } = require("./ai");
 const { Budget } = require("./effort");
+const { addressed } = require("./addressed");
 // Extra thinking across all requests, at most this many an hour.
 const thinking = new Budget({ perHour: 10 });
 const { Hotkey, labels } = require("./hotkey");
@@ -745,6 +746,8 @@ function change(name, value) {
       "askStronger",
       "askEarly",
       "thinkHarder",
+      "forMe",
+      "wakeWord",
     ].includes(name)
   )
     stop();
@@ -786,6 +789,8 @@ function settings() {
     askStronger: config.askStronger === true,
     askEarly: config.askEarly === true,
     thinkHarder: config.thinkHarder === true,
+    forMe: config.forMe === true,
+    wakeWord: config.wakeWord || "",
     claudeCode: config.claudeCode === true,
     claudeCodeCommand: claudeCodeCommand(),
     // Live services hear everything and decide for themselves.
@@ -2510,7 +2515,14 @@ function connect() {
     anthropic: Anthropic,
     custom: CustomGateway,
   }[mode];
-  return (live = new Client(key, clientCallbacks(mode)));
+  live = new Client(key, clientCallbacks(mode));
+  // Off unless they turn it on. Only words turned into text here are checked.
+  if (live.speech)
+    live.speech.addressee =
+      config.forMe === true
+        ? (text) => addressed(text, { wake: config.wakeWord })
+        : null;
+  return live;
 }
 // What every AI client gets from the app: pictures, checks, actions and the
 // bar. Claude Code gets the same through the bridge.
@@ -2784,6 +2796,16 @@ function clientCallbacks(mode) {
               : "reply",
           ),
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
+    // Speech that didn't sound like it was for Opensky. Nothing ran.
+    ignored: (why) =>
+      finish(
+        why === "wake" && config.wakeWord
+          ? tr("Start with “{word}” when it’s for me.", {
+              word: config.wakeWord,
+            })
+          : tr("That didn’t sound like it was for me, so nothing ran."),
+        "missed",
+      ),
     preview: () => visibility?.restore(),
     // A local model can take up to two minutes per picture. Bring back only
     // the bar we hid, without taking focus. Before acting or getting a close-up,

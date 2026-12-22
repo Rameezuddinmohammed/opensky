@@ -23,6 +23,28 @@ const attempt = (fn) => async (value) => {
   }
 };
 const quietly = (fn) => (value) => attempt(fn)(value).catch(() => {});
+// An optional word to start requests with. Empty means any speech that
+// sounds like a request counts.
+function wakeWord() {
+  const input = h("input.find", {
+    value: prefs.wakeWord || "",
+    placeholder: tr("Wake word, optional. For example: Sky"),
+    "aria-label": tr("Wake word"),
+    maxlength: 24,
+    dir: "auto",
+  });
+  input.onchange = quietly(() => set("wakeWord", input.value.trim()));
+  return h(
+    "div",
+    null,
+    input,
+    tip(
+      tr(
+        "With a wake word, only speech that starts with it counts, plus Stop.",
+      ),
+    ),
+  );
+}
 const languageName = (id) => {
   const entry = prefs.languages.find((l) => l.id === id);
   return entry?.native || entry?.label || tr("Automatic");
@@ -479,6 +501,18 @@ const pages = {
           prefs.askEarly,
           attempt((on) => set("askEarly", on)),
         ),
+      // Off by default. Only words turned into text here can be checked.
+      prefs.voice &&
+        prefs.hears === "here" &&
+        toggles(
+          tr("Only act on speech meant for me"),
+          tr(
+            "Ignores speech to other people, storytelling, fillers and long talk that never asks for anything. Stop always works.",
+          ),
+          prefs.forMe,
+          attempt((on) => set("forMe", on)),
+        ),
+      prefs.voice && prefs.hears === "here" && prefs.forMe && wakeWord(),
     ];
   },
   language() {

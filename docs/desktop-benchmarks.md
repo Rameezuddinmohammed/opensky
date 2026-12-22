@@ -68,6 +68,8 @@ The summary gives the median time from the last word to the end of the request. 
 
 With the voice heard on this computer, each case also counts what Ask ChatGPT before you finish talking would do: how many times it would start early, how many of those were dropped because talking went on or the words changed, and, for a try that is used, how much sooner ChatGPT starts than it would at the end of the request. Whole commands end at once and never start early. Those figures are on the simulated clock too; how much sooner ChatGPT answers on a real PC also depends on how fast the speech server and ChatGPT are.
 
+The summary's `forMe` part runs Only act on speech meant for me over the 36 made-up transcripts in [the fixture](../test/fixtures/addressed.json), 16 of them meant for someone else. It counts false starts (speech for someone else that would run) and missed requests (requests that would be dropped), with the check off, on, and on with a wake word. The rules were written against these same transcripts, so a clean score here only shows they agree with them. Real speech, other accents and Whisper's own mistakes still need to be tried.
+
 ## Recovering from a model's mistake
 
 ```sh
