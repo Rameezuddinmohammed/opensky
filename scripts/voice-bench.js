@@ -317,6 +317,7 @@ async function main(log = console.log) {
     },
     // Speech meant for someone else, measured on written transcripts.
     forMe: forMe(),
+    soundWake: soundWake(),
     medianEndMs: {
       "on this computer": median(
         speech
@@ -392,6 +393,90 @@ function forMe() {
         !addressed(c.forMe ? "Sky, " + c.text : c.text, { wake: "Sky" })
           .ignored,
     ),
+  };
+}
+
+// Wake with a sound, on made-up snaps, whistles and noise: how many of the
+// chosen sound are missed, and how many other sounds would wake Opensky.
+// "Loudness only" is the simple way, any sudden jump of 20 dB, for comparison.
+function soundWake() {
+  let wake;
+  try {
+    wake = require(path.join(appDir, "sound-wake.js"));
+  } catch {
+    return null;
+  }
+  const samples = require("../test/sound-samples");
+  const { SoundWake, SoundTeacher, cleanTemplate } = wake;
+  const run = (ear, x) => {
+    let n = 0;
+    for (const b of samples.chunks(x)) if (ear.push(b)) n++;
+    return n;
+  };
+  const jumps = {
+    push(bytes) {
+      let e = 0;
+      for (let i = 0; i < bytes.length; i += 2) e += bytes.readInt16LE(i) ** 2;
+      const was = this.last ?? e;
+      this.last = e;
+      if (this.rest > 0) return !!this.rest--;
+      if (e < was * 100 || e < 1e6) return false;
+      this.rest = 50;
+      return true;
+    },
+  };
+  const loudness = () => Object.create(jumps);
+  const all = [
+    ...samples.unwanted,
+    ...samples.wanted.snap,
+    ...samples.wanted.whistle,
+  ];
+  const score = (make, wanted, skip = []) => {
+    const own = new Set([...wanted.map(([name]) => name), ...skip]);
+    const others = all.filter(([name]) => !own.has(name));
+    return {
+      wanted: wanted.length,
+      missed: wanted
+        .filter(([, x]) => run(make(), x) === 0)
+        .map(([name]) => name),
+      falseWakes: others
+        .filter(([, x]) => run(make(), x) > 0)
+        .map(([name]) => name),
+      of: others.length,
+    };
+  };
+  const ear = (sound, template) => () =>
+    new SoundWake({ rate: samples.rate, sound, template });
+  const teacher = new SoundTeacher({ rate: samples.rate });
+  const gap = samples.quiet(1);
+  for (const b of samples.chunks(
+    samples.scene(samples.clap(), gap, samples.clap(), gap, samples.clap()),
+  ))
+    teacher.push(b);
+  const clap = cleanTemplate(teacher.result());
+  const claps = Array.from({ length: 20 }, (_, i) => [
+    "taught clap " + (i + 1),
+    samples.scene(samples.clap()),
+  ]);
+  const taught = score(ear("mine", clap), claps, ["a clap"]);
+  const start = process.hrtime.bigint();
+  const timing = new SoundWake({ rate: samples.rate, sound: "snap" });
+  let count = 0;
+  for (const [, x] of all)
+    for (const b of samples.chunks(x)) {
+      timing.push(b);
+      count++;
+    }
+  return {
+    snap: score(ear("snap"), samples.wanted.snap),
+    whistle: score(ear("whistle"), samples.wanted.whistle),
+    taughtClap: taught,
+    loudnessOnly: score(loudness, samples.wanted.snap),
+    msPer20msBlock: +(
+      Number(process.hrtime.bigint() - start) /
+      1e6 /
+      count
+    ).toFixed(3),
   };
 }
 

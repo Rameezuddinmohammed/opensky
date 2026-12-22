@@ -45,6 +45,58 @@ function wakeWord() {
     ),
   );
 }
+// Wake and close Opensky with a snap, a whistle or a sound someone teaches it.
+function soundWake() {
+  const list = [
+    { value: "", title: tr("Off") },
+    { value: "snap", title: tr("Finger snap") },
+    { value: "whistle", title: tr("Whistle") },
+    {
+      value: "mine",
+      title: tr("My own sound"),
+      detail: prefs.soundTaught ? "" : tr("Teach it first"),
+      disabled: !prefs.soundTaught,
+    },
+  ];
+  const state = teachState;
+  const status = !state
+    ? ""
+    : state.error
+      ? state.error
+      : state.done
+        ? tr("Learned. Make the sound to wake or close Opensky.")
+        : tr("Make your sound now: {heard} of {of}", {
+            heard: state.heard || 0,
+            of: state.of || 3,
+          });
+  const teach = btn(
+    "sec",
+    prefs.soundTaught ? tr("Teach it again") : tr("Teach my sound"),
+    quietly(async () => {
+      const done = await sky.invoke("teachSound");
+      if (done) applyPrefs(done);
+    }),
+    { disabled: teaching },
+  );
+  return h(
+    "div",
+    null,
+    choices(
+      tr("Wake and close with a sound"),
+      list,
+      prefs.soundWake || "",
+      attempt((value) => set("soundWake", value)),
+    ),
+    tip(
+      tr(
+        "The same sound opens Opensky and listens, or closes it and stops what it’s doing. While this is on, the microphone stays open on {here}. Nothing you say or play leaves it until you make the sound.",
+        { here: here() },
+      ),
+    ),
+    teach,
+    status && h("p.tip", { role: "status" }, status),
+  );
+}
 const languageName = (id) => {
   const entry = prefs.languages.find((l) => l.id === id);
   return entry?.native || entry?.label || tr("Automatic");
@@ -513,6 +565,7 @@ const pages = {
           attempt((on) => set("forMe", on)),
         ),
       prefs.voice && prefs.hears === "here" && prefs.forMe && wakeWord(),
+      prefs.voice && soundWake(),
     ];
   },
   language() {
@@ -991,6 +1044,7 @@ function settingsBack() {
 // is being typed and the focused control.
 function applyPrefs(next) {
   prefs = next;
+  standby();
   input.lang = prefs.language === "auto" ? "" : prefs.language;
   refresh();
   if (

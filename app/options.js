@@ -17,6 +17,7 @@ const options = {
     typeof value === "string" &&
     value.length <= 24 &&
     /^[\p{L}\p{M} '-]*$/u.test(value),
+  soundWake: (value) => ["", "snap", "whistle", "mine"].includes(value),
   claudeCode: flag,
   slow: flag,
   shareControls: flag,
