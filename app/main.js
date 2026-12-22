@@ -105,6 +105,7 @@ const { Budget, difficulty } = require("./effort");
 const { addressed, kind } = require("./addressed");
 const { laterAsk, Later } = require("./later");
 const { memoryCommand, addNote, forgetNote } = require("./memory");
+const { Sentences, echo, talkOver } = require("./talk-back");
 const {
   SoundWake,
   SoundTeacher,
@@ -313,6 +314,7 @@ const holdToTalk = new HoldToTalk({
 });
 function end(kind, data) {
   timings.end(kind);
+  if (kind === "reply") sayAloud(data, true);
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
@@ -764,6 +766,7 @@ function change(name, value) {
       "askEarly",
       "thinkHarder",
       "comeBack",
+      "talkBack",
       "forMe",
       "wakeWord",
     ].includes(name)
@@ -810,6 +813,7 @@ function settings() {
     thinkHarder: config.thinkHarder === true,
     comeBack: config.comeBack === true,
     remembers: config.remembers === true,
+    talkBack: config.talkBack === true,
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
       "chatgpt",
@@ -1679,6 +1683,33 @@ function memoryNotice() {
 }
 // The person's own Stop, Escape or close. Stop wins over everything,
 // questions answered in the background included.
+// Answers read aloud during a voice request, off by default. The bar speaks
+// with a voice on this computer and says when it starts and stops.
+let talking = null,
+  speakingAloud = false,
+  quietSince = 0,
+  lastSaid = "";
+function sayAloud(text, final = false) {
+  if (config.talkBack !== true || !voice || typeof text !== "string") return;
+  talking ??= new Sentences();
+  const lines = talking.take(text, final);
+  lastSaid = talking.spoken;
+  if (lines.length) ui("speak", lines);
+  if (final) talking = null;
+}
+function hush() {
+  talking = null;
+  if (speakingAloud) quietSince = Date.now();
+  speakingAloud = false;
+  ui("hush");
+}
+// Its own voice can still reach the microphone for a moment after it stops.
+const justSpoke = () => speakingAloud || Date.now() - quietSince < 2000;
+ipcMain.on("speaking", (event, on) => {
+  if (event.sender !== bar?.webContents) return;
+  if (speakingAloud && !on) quietSince = Date.now();
+  speakingAloud = on === true;
+});
 function userStop(message) {
   laterJobs.cancel();
   stop(message);
@@ -1736,6 +1767,8 @@ function showLater(job) {
 }
 function stop(message = "") {
   const blocked = message && guard.blocked && guard.reason;
+  // Stop wins: the voice stops first.
+  hush();
   // Claude Code waits for the person before it may go on.
   stopAgent();
   windowOnly.clear();
@@ -2130,6 +2163,7 @@ function progress(text) {
   if (text === "Listening…") return ui("listening");
   if (Object.hasOwn(steps, text)) return status(tr(steps[text]));
   ui("answering", text);
+  sayAloud(text);
 }
 let executing;
 // Count the person's clicks and keys as they come, from the first picture until
@@ -2757,8 +2791,18 @@ function connect() {
   // Off unless they turn it on. Only words turned into text here are checked.
   if (live.speech)
     live.speech.addressee =
-      config.forMe === true
+      config.forMe === true || config.talkBack === true
         ? (text, sure) => {
+            // Its own spoken answer, picked up by the microphone.
+            if (
+              config.talkBack === true &&
+              justSpoke() &&
+              text &&
+              !spokenStop(text) &&
+              echo(text, lastSaid)
+            )
+              return { text: "", ignored: "echo" };
+            if (config.forMe !== true) return { text };
             const heard = addressed(text, { wake: config.wakeWord });
             // Words Whisper itself doubts never act. Stop still does.
             return sure?.doubtful && heard.text && !spokenStop(text)
@@ -3004,6 +3048,7 @@ function clientCallbacks(mode) {
       }
       rememberRequest(text);
       acted = false;
+      hush();
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
     controlRefs: config.shareControls === true,
@@ -3023,7 +3068,15 @@ function clientCallbacks(mode) {
       }),
     zoom: (box, _frame, bound) => bound.zoom(box),
     point: (text) => guard.point(text, config.language),
-    partial: (text) => ui("partial", text),
+    partial: (text) => {
+      if (text && config.talkBack === true && justSpoke()) {
+        const over = talkOver(text, lastSaid);
+        // Its own voice, or "uh-huh": keep speaking and show nothing.
+        if (over === "keep") return;
+        hush();
+      }
+      ui("partial", text);
+    },
     numbers: (text) => {
       const command = numberCommand(text, numbers.active, config.language);
       if (command !== undefined) return navigate(command);
@@ -3069,16 +3122,18 @@ function clientCallbacks(mode) {
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     // Speech that didn't sound like it was for Opensky. Nothing ran.
     ignored: (why) =>
-      finish(
-        why === "wake" && config.wakeWord
-          ? tr("Start with “{word}” when it’s for me.", {
-              word: config.wakeWord,
-            })
-          : why === "unsure"
-            ? tr("That wasn’t clear enough to act on, so nothing ran.")
-            : tr("That didn’t sound like it was for me, so nothing ran."),
-        "missed",
-      ),
+      why === "echo"
+        ? finish("", "quiet")
+        : finish(
+            why === "wake" && config.wakeWord
+              ? tr("Start with “{word}” when it’s for me.", {
+                  word: config.wakeWord,
+                })
+              : why === "unsure"
+                ? tr("That wasn’t clear enough to act on, so nothing ran.")
+                : tr("That didn’t sound like it was for me, so nothing ran."),
+            "missed",
+          ),
     preview: () => visibility?.restore(),
     // A local model can take up to two minutes per picture. Bring back only
     // the bar we hid, without taking focus. Before acting or getting a close-up,
@@ -3187,6 +3242,9 @@ ipcMain.on("audio", (_, bytes) => {
   if (!voice) return;
   // The chosen sound closes Opensky, even while a request is open.
   if (voiceEar?.push(bytes)) return closeBySound();
+  // Connections that hear on the AI's side can't tell its voice from
+  // theirs, so the microphone waits while it speaks. Escape still stops it.
+  if (speakingAloud && !live?.speech && !reviewing()) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else live?.audio(bytes);
