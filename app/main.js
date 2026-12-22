@@ -146,6 +146,7 @@ const { portalDisplay, portalSource, relaunchX11 } = require("./gnome");
 const { createShare, WorkScreen } = require("./share");
 const { Login, LOGIN_FLAG } = require("./login");
 const { Timings, fileTimings } = require("./timings");
+const { HoldToTalk } = require("./hold");
 const {
   pointerMode,
   movedDuringAction,
@@ -283,6 +284,10 @@ const status = (text) => {
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 // Off unless OPENSKY_TIMINGS=1. Replaced once Opensky's folder is known.
 let timings = new Timings();
+// Only Windows can read whether the shortcut is still held.
+const holdToTalk = new HoldToTalk({
+  down: (key) => driver?.keyDown?.(key) === true,
+});
 function end(kind, data) {
   timings.end(kind);
   ui("end", {
@@ -762,6 +767,9 @@ function settings() {
     languages: languageCatalog(),
     preferences: config.preferences || "",
     slow: !!config.slow,
+    holdToTalk: config.holdToTalk === true,
+    // Live services hear everything and decide for themselves.
+    holdToTalkWorks: process.platform === "win32" && !isLive(connection),
     reviewMode: reviewMode(),
     shareControls: config.shareControls === true,
     // Only these desktops can name their buttons.
@@ -1484,6 +1492,7 @@ function stop(message = "") {
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
   voice = busy = holding = false;
+  holdToTalk.cancel();
   visibility?.cancelFocus?.();
   visibility?.restore(false);
   presence?.setToolTip("Opensky");
@@ -2803,6 +2812,11 @@ async function startListening(requested, automatic) {
   ui("busy", false);
   presence?.setToolTip(listeningTip());
   watchEscape();
+  if (config.holdToTalk === true && process.platform === "win32")
+    holdToTalk.start(shortcut, client.speech, () => {
+      // They let go before saying anything.
+      if (live === client && voice && !busy) stop();
+    });
   return { capture: !compositor, rate: client.rate || 24000 };
 }
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
@@ -3499,6 +3513,8 @@ else
       });
     }
     const toggle = () => {
+      // A held key repeats. Only letting go ends a request that is held.
+      if (holdToTalk.active) return;
       if (!bar.isVisible() && setup?.pressed()) return;
       if (bar.isVisible() && bar.isFocused()) {
         stop();
