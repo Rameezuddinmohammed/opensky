@@ -2,6 +2,7 @@ const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
 const { settleEarly, earlyNote } = require("./early");
 const { difficulty } = require("./effort");
+const { laterInstructions } = require("./later");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const {
@@ -338,6 +339,53 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  // Ask and come back: one answer that only reads, away from the turn on
+  // screen. A new request, Listening or a correction never touches it.
+  async ponder(question, image, signal) {
+    const { label } = this.constructor;
+    const endpoint = this.constructor.endpoint ?? this.endpoint;
+    const messages = [
+      {
+        role: "system",
+        content: [laterInstructions, this.preferences]
+          .filter(Boolean)
+          .join("\n"),
+      },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: question },
+          ...(image ? [{ type: "image_url", image_url: { url: image } }] : []),
+        ],
+      },
+    ];
+    const requestSignal = AbortSignal.any([
+      signal,
+      AbortSignal.timeout(180000),
+    ]);
+    const res = await this.request(endpoint, {
+      method: "POST",
+      redirect: "error",
+      signal: requestSignal,
+      headers: {
+        ...this.authorization(),
+        "Content-Type": "application/json",
+        ...this.constructor.headers,
+      },
+      body: JSON.stringify(
+        this.withModel(this.laterModel || this.model, () =>
+          this.payload(messages, true),
+        ),
+      ),
+    }).catch((e) => {
+      throw Error(this.failure(e));
+    });
+    if (!res.ok) throw Error(label + " returned " + res.status + ".");
+    const message = await this.read(res, requestSignal, () => {}, label);
+    if (typeof message?.content !== "string" || !message.content.trim())
+      throw Error("No answer from this model.");
+    return message.content;
   }
   // Builds one request for another model without changing theirs.
   withModel(model, build) {

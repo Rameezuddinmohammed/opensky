@@ -101,8 +101,9 @@ const { desktopTool } = require("./zoom");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive, strongerModel } = require("./ai");
-const { Budget } = require("./effort");
-const { addressed } = require("./addressed");
+const { Budget, difficulty } = require("./effort");
+const { addressed, kind } = require("./addressed");
+const { laterAsk, Later } = require("./later");
 const {
   SoundWake,
   SoundTeacher,
@@ -111,6 +112,9 @@ const {
 } = require("./sound-wake");
 // Extra thinking across all requests, at most this many an hour.
 const thinking = new Budget({ perHour: 10 });
+// Questions answered in the background. Each answer waits until the bar has
+// nothing else to show.
+const laterJobs = new Later({ limit: 2, deliver: (job) => showLater(job) });
 const { Hotkey, labels } = require("./hotkey");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
@@ -758,6 +762,7 @@ function change(name, value) {
       "askStronger",
       "askEarly",
       "thinkHarder",
+      "comeBack",
       "forMe",
       "wakeWord",
     ].includes(name)
@@ -802,6 +807,19 @@ function settings() {
     askStronger: config.askStronger === true,
     askEarly: config.askEarly === true,
     thinkHarder: config.thinkHarder === true,
+    comeBack: config.comeBack === true,
+    // Only connections that can answer apart from the turn on screen.
+    comesBack: [
+      "chatgpt",
+      "openai",
+      "google",
+      "openrouter",
+      "trustedrouter",
+      "vercel",
+      "deepseek",
+      "anthropic",
+      "custom",
+    ].includes(connection),
     forMe: config.forMe === true,
     wakeWord: config.wakeWord || "",
     soundWake: config.soundWake || "",
@@ -1469,10 +1487,10 @@ function watchEscape() {
     globalShortcut.register("Escape", () => {
       const now = Date.now();
       if (now - escapeTime < 1000) {
-        stop();
+        userStop();
         bar.hide();
       } else {
-        stop();
+        userStop();
         watchEscape();
         clearTimeout(escapeTimer);
         escapeTimer = setTimeout(() => {
@@ -1556,7 +1574,7 @@ function heardSound() {
   });
 }
 function closeBySound() {
-  stop();
+  userStop();
   if (bar && !bar.isDestroyed()) bar.hide();
 }
 // “Wake when I snap” by voice or typed: turning it on keeps the microphone
@@ -1612,6 +1630,63 @@ function teachAudio(bytes) {
   } catch (error) {
     ui("teach", { error: tr(error.message) });
   }
+}
+// The person's own Stop, Escape or close. Stop wins over everything,
+// questions answered in the background included.
+function userStop(message) {
+  laterJobs.cancel();
+  stop(message);
+}
+// “Take your time”, “get back to me”, or a hard question when they chose
+// that: the question goes to the AI in the background and the bar is free.
+// It returns what to say now, or nothing when the request goes on as usual.
+function laterFor(text) {
+  if (config.comeBack !== true || request?.readOnly || lesson) return;
+  const asked = laterAsk(text);
+  const hard =
+    !asked && kind(text) === "question" && difficulty(text) === "high";
+  if (!asked && !hard) return;
+  let client;
+  try {
+    client = connect();
+  } catch {
+    return;
+  }
+  if (typeof client.ponder !== "function") return;
+  // Hard questions it sends back on its own share the hourly cap.
+  if (hard && !thinking.take()) return;
+  const question = asked || text;
+  const job = laterJobs.start(question, async (signal) => {
+    const image = await media("frame").catch(() => "");
+    if (signal.aborted) throw Error("Stopped");
+    return client.ponder(question, image || "", signal);
+  });
+  if (!job)
+    return tr(
+      "Two questions are already on their way. Ask again when one comes back.",
+    );
+  return tr("I’ll come back on that. Keep going.");
+}
+function showLater(job) {
+  if (!bar || bar.isDestroyed()) return;
+  const skip = { label: tr("Not now"), act: "later:skip:" + job.id };
+  const data = job.answer
+    ? {
+        title: tr("Back with an answer"),
+        text: job.question,
+        left: skip,
+        right: { label: tr("Show"), act: "later:show:" + job.id },
+      }
+    : {
+        title: tr("Couldn’t answer in the background"),
+        text: job.question + "\n" + tr(job.failed),
+        right: { label: tr("OK"), act: "later:skip:" + job.id },
+      };
+  const shown =
+    bar.isVisible() && !visibility?.parked
+      ? Promise.resolve()
+      : show({ listen: false });
+  shown.then(() => ui("offer", data));
 }
 function stop(message = "") {
   const blocked = message && guard.blocked && guard.reason;
@@ -1700,7 +1775,10 @@ function finish(message, kind = "done") {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
     clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
+    // A question answered in the background keeps the connection open.
+    idleTimer = setTimeout(function closeIdle() {
+      if (laterJobs.busy)
+        return void (idleTimer = setTimeout(closeIdle, 30000));
       live?.close();
       live = null;
     }, 90000);
@@ -2801,6 +2879,12 @@ function clientCallbacks(mode) {
       config.thinkHarder === true
         ? strongerModel(mode, modelSettings(config, providerEnv)[mode])
         : null,
+    // Questions answered in the background go to the stronger model when the
+    // service lists one.
+    laterModel:
+      config.comeBack === true
+        ? strongerModel(mode, modelSettings(config, providerEnv)[mode])
+        : null,
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,
@@ -2840,7 +2924,7 @@ function clientCallbacks(mode) {
     // before remembering a request, running a workflow or taking a picture.
     workflow: (text) => {
       if (spokenStop(text)) {
-        stop();
+        userStop();
         return tr("Stopped");
       }
       if (request?.readOnly) return undefined;
@@ -2848,6 +2932,11 @@ function clientCallbacks(mode) {
       if (sound) {
         request = undefined;
         return Promise.resolve(soundAsk(sound));
+      }
+      const later = laterFor(text);
+      if (later) {
+        request = undefined;
+        return Promise.resolve(later);
       }
       if (learningCommand(text)) {
         request = null;
@@ -3030,13 +3119,13 @@ ipcMain.on("stop", (event, reason) => {
   if (setup?.trial) return setup.failedTrial();
   if (event.sender === bar?.webContents && reason === "microphone")
     return stop("Voice stopped. Check your microphone and try again.");
-  stop();
+  userStop();
 });
 ipcMain.on("quit", (event) => {
   if (event.sender === bar?.webContents) app.quit();
 });
 ipcMain.on("hide", () => {
-  stop();
+  userStop();
   if (!bar.isDestroyed()) bar.hide();
 });
 ipcMain.on("audio", (_, bytes) => {
@@ -3518,6 +3607,12 @@ ipcMain.on("next", (event, act, updateRequest) => {
   }
   if (waylandOnly) return;
   if (act === "asks:seen") return write({ ...config, asksLess: true });
+  const later = /^later:(show|skip):(\d+)$/.exec(act);
+  if (later) {
+    const job = laterJobs.seen(Number(later[2]));
+    if (job && later[1] === "show" && job.answer) end("reply", job.answer);
+    return void setTimeout(() => laterJobs.flush(), 1500);
+  }
   if (act === "daily:on") {
     // The message is on screen, so checks can start. Seeing an old one must
     // not undo a choice made in Settings since.
@@ -3608,6 +3703,11 @@ async function run(input, command) {
   }
   if (browserCommand(input))
     return end("note", tr("Type browser commands in the bar."));
+  const later = command === undefined && laterFor(input);
+  if (later) {
+    request = undefined;
+    return end("done", later);
+  }
   acted = false;
   if (command === undefined) numbers.clear();
   const step =
