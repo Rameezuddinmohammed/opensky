@@ -31,6 +31,7 @@
     "test:local": "node scripts/start.js scripts/check-local.js",
     "test:scroll": "node scripts/start.js scripts/check-scroll.js",
     "results": "node scripts/results.js",
+    "timings": "node scripts/timings.js",
     "post": "node scripts/post.js",
     "verify:mac": "bash scripts/verify-mac.sh",
     "assets": "node scripts/assets.js && node scripts/start.js scripts/covers.js",

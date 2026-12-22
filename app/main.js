@@ -145,6 +145,7 @@ const { paste } = require("./paste");
 const { portalDisplay, portalSource, relaunchX11 } = require("./gnome");
 const { createShare, WorkScreen } = require("./share");
 const { Login, LOGIN_FLAG } = require("./login");
+const { Timings, fileTimings } = require("./timings");
 const {
   pointerMode,
   movedDuringAction,
@@ -280,7 +281,10 @@ const status = (text) => {
   ui("status", text);
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
+// Off unless OPENSKY_TIMINGS=1. Replaced once Opensky's folder is known.
+let timings = new Timings();
 function end(kind, data) {
+  timings.end(kind);
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
@@ -1489,6 +1493,7 @@ function stop(message = "") {
     request = null;
     end("notice", unsure(tr, blocked, false));
   } else if (message) problem(message);
+  timings.end(message ? "paused" : "stopped");
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
@@ -1867,6 +1872,7 @@ function countInput() {
 }
 async function act(steps, localOnly = false, checkCapture, resolveStep) {
   validate(steps);
+  timings.act(steps);
   // A click by name is only ever looked up on a fresh screen, by the Guard.
   if (steps.some(namesControl) && (localOnly || !resolveStep))
     throw Error("Unsupported action");
@@ -2608,6 +2614,7 @@ function connect() {
     },
     error: stop,
     status: (text) => {
+      timings.status(text, { provider: mode });
       if (text === "Listening…") {
         // New speech interrupts the previous task before it can finish and
         // return the bar. Restore it without taking the keyboard back.
@@ -2637,6 +2644,7 @@ function connect() {
       };
       if (token === epoch && (background !== true || working))
         guard.saw(frame, hands);
+      if (frame && background !== true) timings.picture();
       return token === epoch && count === reviewCount() && !reviewing()
         ? frame
         : "";
@@ -3392,6 +3400,7 @@ else
     startedAtLogin = login.launchedAtLogin();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    timings = fileTimings(app.getPath("userData"));
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {
