@@ -244,9 +244,11 @@ class Speech {
   // Words that aren't for Opensky become no words at all, so nothing early
   // starts, no caption shows and nothing is asked. The final words say why.
   async listen(audio, signal, final = false) {
-    const text = await this.recognize(audio, signal);
+    // With the check on, Whisper also says how sure it is.
+    const sure = this.addressee ? {} : undefined;
+    const text = await this.recognize(audio, signal, sure);
     if (!this.addressee) return text;
-    const heard = this.addressee(text || "");
+    const heard = this.addressee(text || "", sure);
     if (final) this.ignored = heard.ignored || null;
     return heard.text;
   }

@@ -556,6 +556,8 @@ const korean = {
   "Teach your sound first.": "먼저 소리를 알려 주세요.",
   "The tries didn’t sound alike. Try again.":
     "시도한 소리가 서로 달랐습니다. 다시 해 보세요.",
+  "That wasn’t clear enough to act on, so nothing ran.":
+    "분명하게 들리지 않아 아무것도 실행하지 않았습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1476,6 +1478,8 @@ const simplifiedChinese = {
   "Teach your sound first.": "请先教会它你的声音。",
   "The tries didn’t sound alike. Try again.":
     "几次尝试听起来不一样。请再试一次。",
+  "That wasn’t clear enough to act on, so nothing ran.":
+    "听得不够清楚，所以没有执行任何操作。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2439,6 +2443,8 @@ const traditionalChinese = {
   "Teach your sound first.": "請先教會它你的聲音。",
   "The tries didn’t sound alike. Try again.":
     "幾次嘗試聽起來不一樣。請再試一次。",
+  "That wasn’t clear enough to act on, so nothing ran.":
+    "聽得不夠清楚，所以沒有執行任何操作。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

@@ -2634,7 +2634,13 @@ function connect() {
   if (live.speech)
     live.speech.addressee =
       config.forMe === true
-        ? (text) => addressed(text, { wake: config.wakeWord })
+        ? (text, sure) => {
+            const heard = addressed(text, { wake: config.wakeWord });
+            // Words Whisper itself doubts never act. Stop still does.
+            return sure?.doubtful && heard.text && !spokenStop(text)
+              ? { text: "", ignored: "unsure" }
+              : heard;
+          }
         : null;
   return live;
 }
@@ -2925,7 +2931,9 @@ function clientCallbacks(mode) {
           ? tr("Start with “{word}” when it’s for me.", {
               word: config.wakeWord,
             })
-          : tr("That didn’t sound like it was for me, so nothing ran."),
+          : why === "unsure"
+            ? tr("That wasn’t clear enough to act on, so nothing ran.")
+            : tr("That didn’t sound like it was for me, so nothing ran."),
         "missed",
       ),
     preview: () => visibility?.restore(),
