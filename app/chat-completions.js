@@ -1,6 +1,7 @@
 const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
 const { settleEarly, earlyNote } = require("./early");
+const { difficulty } = require("./effort");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const {
@@ -155,6 +156,16 @@ class ChatCompletions {
             input_audio: { format: "wav", data: audio.split(",")[1] },
           }
         : { type: "text", text: note ?? text };
+      // Off unless they turn it on: a request that needs more thought runs on
+      // the stronger model of the same service, within the hourly cap.
+      const harder =
+        !dialogue &&
+        !audio &&
+        this.thinkHarder &&
+        this.harderModel &&
+        this.harderModel !== this.model &&
+        difficulty(note ?? text) !== "low" &&
+        this.thinkHarder.take();
       const seen = new Set();
       const view = new View(this);
       let box, correctionRound, strongRound;
@@ -202,7 +213,7 @@ class ChatCompletions {
           ];
           messages.push({ role: "user", content });
         }
-        this.status("Thinking…");
+        this.status(harder ? "Thinking harder…" : "Thinking…");
         const requestSignal = AbortSignal.any([
           turn.signal,
           AbortSignal.timeout(90000),
@@ -217,8 +228,8 @@ class ChatCompletions {
             ...this.constructor.headers,
           },
           body: JSON.stringify(
-            i === strongRound
-              ? this.withModel(this.stronger, () =>
+            harder || i === strongRound
+              ? this.withModel(harder ? this.harderModel : this.stronger, () =>
                   this.payload(messages, dialogue),
                 )
               : this.payload(messages, dialogue),
