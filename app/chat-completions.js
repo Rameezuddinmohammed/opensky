@@ -7,8 +7,8 @@ const {
   tool,
   validate,
   maxSteps,
-  InvalidStepCount,
   LocalCommands,
+  correction,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
 
@@ -158,6 +158,20 @@ class ChatCompletions {
       const seen = new Set();
       const view = new View(this);
       let box, correctionRound;
+      // One fresh try per request when the reply can't run. Nothing from
+      // the rejected reply runs, and the same screen is used again.
+      const retry = (i, fix) => {
+        if (dialogue || correctionRound !== undefined || !fix) return false;
+        correctionRound = i + 1;
+        messages.at(-1).content.push({
+          type: "text",
+          text:
+            "Nothing ran in your last reply. Do not repeat earlier actions. " +
+            fix +
+            " Or answer in text if no action is needed.",
+        });
+        return true;
+      };
       for (let i = 0; i < 20; i++) {
         // A correction keeps the original screen binding and input baseline.
         if (i !== correctionRound) this.arm();
@@ -225,6 +239,14 @@ class ChatCompletions {
             { role: "assistant", content: message.content },
           ].slice(-8);
           let answer = message.content;
+          if (
+            desktopAsText(answer) &&
+            retry(
+              i,
+              "Steps written as text don't run. Send them in a desktop call.",
+            )
+          )
+            continue;
           if (!dialogue && desktopAsText(answer)) {
             const hint =
               "These steps came back as text and didn’t run. Choose a model that supports native tool calls.";
@@ -238,8 +260,10 @@ class ChatCompletions {
           message.tool_calls.length !== 1 ||
           !message.tool_calls[0]?.id ||
           message.tool_calls[0].function?.name !== tool.name
-        )
+        ) {
+          if (retry(i, "Use exactly one desktop call.")) continue;
           throw Error("Unsupported tool request.");
+        }
         const call = message.tool_calls[0];
         if (typeof call.id !== "string" || seen.has(call.id))
           throw Error("Paused · Duplicate tool request.");
@@ -248,27 +272,23 @@ class ChatCompletions {
         try {
           parsed = JSON.parse(call.function.arguments);
         } catch {
+          if (retry(i, "Send the desktop call again with valid JSON."))
+            continue;
           throw Error("Invalid tool arguments from " + label + ".");
         }
         let next;
         try {
           next = view.resolve(parsed?.steps);
         } catch (error) {
-          if (
-            !this.constructor.correctBatchSize ||
-            correctionRound !== undefined ||
-            !(error instanceof InvalidStepCount)
-          )
-            throw error;
           // Discard even a string that looks like steps. Only a fresh
           // tool call can supply actions, within the same round limit.
-          correctionRound = i + 1;
-          const size = box ? "one step" : `1 to ${maxSteps} steps`;
-          messages.at(-1).content.push({
-            type: "text",
-            text: `Nothing ran in your last call. Do not repeat earlier actions. Send a steps array with ${size} in the next desktop call, or answer in text if no action is needed.`,
+          const fix = correction(parsed?.steps, error, {
+            view,
+            rounds: i + 1,
+            steps: box ? "one step" : `1 to ${maxSteps} steps`,
           });
-          continue;
+          if (retry(i, fix)) continue;
+          throw error;
         }
         box = next.box;
         const result = box

@@ -236,7 +236,7 @@ test("DeepSeek can correct the batch size once on the original screen", async ()
     assert.equal(frames, 2);
     assert.equal(arms, 2);
     assert.deepEqual(requests[1].slice(0, -1), requests[0]);
-    assert.match(requests[1].at(-1).text, /1 to 8/);
+    assert.match(requests[1].at(-1).text, /1 to 8|at most 8/);
     assert.equal(requests[2].at(-1).image_url.url, "frame-2");
   }
 });
@@ -262,7 +262,7 @@ test("DeepSeek must submit a fresh list when steps are missing or text", async (
   }
 });
 
-test("DeepSeek never corrects an invalid action or repeats a rejected call", async () => {
+test("DeepSeek never corrects an invalid value, a second mistake or a repeated call", async () => {
   for (const [steps, id, expected, count] of [
     [[], "new", /Expected 1–8 actions/, 2],
     [[], "first", /Duplicate tool request/, 2],
@@ -277,7 +277,7 @@ test("DeepSeek never corrects an invalid action or repeats a rejected call", asy
       [{ action: "press", effect: "none", text: "f5" }],
       "new",
       /Unsupported shortcut/,
-      1,
+      2,
     ],
   ]) {
     const errors = [];
