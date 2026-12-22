@@ -467,8 +467,38 @@ function soundWake() {
       timing.push(b);
       count++;
     }
+  // On Windows and Mac the computer says when a key last went down. For the
+  // key sounds here, a key went down as the sound began; for everything
+  // else, nothing was pressed.
+  const keyed = (x, pressed) => {
+    const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const onsetMs =
+      (x.findIndex((v) => Math.abs(v) > peak * 0.1) / samples.rate) * 1000;
+    let made;
+    made = new SoundWake({
+      rate: samples.rate,
+      sound: "snap",
+      pressedAgo: () => (pressed ? made.sounds.time * 20 - onsetMs + 30 : null),
+    });
+    return made;
+  };
+  const keySound = (name) => /key|typing/.test(name);
+  const others = all.filter(
+    ([name]) => !samples.wanted.snap.some(([own]) => own === name),
+  );
+  const snapWithKeys = {
+    wanted: samples.wanted.snap.length,
+    missed: samples.wanted.snap
+      .filter(([, x]) => run(keyed(x, false), x) === 0)
+      .map(([name]) => name),
+    falseWakes: others
+      .filter(([name, x]) => run(keyed(x, keySound(name)), x) > 0)
+      .map(([name]) => name),
+    of: others.length,
+  };
   return {
     snap: score(ear("snap"), samples.wanted.snap),
+    snapWithKeys,
     whistle: score(ear("whistle"), samples.wanted.whistle),
     taughtClap: taught,
     loudnessOnly: score(loudness, samples.wanted.snap),
