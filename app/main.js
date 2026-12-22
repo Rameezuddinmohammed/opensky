@@ -66,6 +66,7 @@ const { Subscription, Server } = require("./codex");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
+const { Anthropic, anthropicModels } = require("./anthropic");
 const {
   takeProviderEnvironment,
   availableKey,
@@ -1067,6 +1068,8 @@ handle("models", async () => {
     vercel: gatewayModels,
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
+    anthropic: async () =>
+      anthropicModels(readKey("anthropic", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
@@ -2482,6 +2485,7 @@ function connect() {
     trustedrouter: TrustedRouter,
     vercel: Vercel,
     deepseek: DeepSeek,
+    anthropic: Anthropic,
     custom: CustomGateway,
   }[mode];
   let settled;
@@ -2672,6 +2676,7 @@ const links = {
     "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
   deepseek: "https://platform.deepseek.com/api_keys",
   trustedrouter: "https://trustedrouter.com/console/api-keys",
+  anthropic: "https://console.anthropic.com/settings/keys",
   voiceGuide: "https://github.com/saadkamal/opensky/blob/main/docs/linux.md",
 };
 handle("getKey", (id) => {

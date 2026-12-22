@@ -188,7 +188,7 @@ class ChatCompletions {
           redirect: "error",
           signal: requestSignal,
           headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
+            ...this.authorization(),
             "Content-Type": "application/json",
             ...this.constructor.headers,
           },
@@ -202,6 +202,7 @@ class ChatCompletions {
               401: "Check your " + label + " API key.",
               402: label + " needs more credits.",
               429: label + " rate limit reached. Try again shortly.",
+              529: label + " is busy. Try again shortly.",
             }[res.status] ||
               label + " returned " + res.status + ". Check model availability.",
           );
@@ -291,7 +292,10 @@ class ChatCompletions {
       );
     }
   }
-  // Services with another request format replace these two.
+  // Services with another request format replace these three.
+  authorization() {
+    return this.key ? { Authorization: "Bearer " + this.key } : {};
+  }
   payload(messages, dialogue) {
     const { name, description, parameters } = desktopTool(this);
     return {

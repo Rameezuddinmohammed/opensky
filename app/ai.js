@@ -126,6 +126,25 @@ const services = [
     ],
   },
   {
+    name: "Anthropic",
+    key: /^sk-ant-/,
+    keyPage: "anthropic",
+    models: [
+      {
+        connection: "anthropic",
+        id: "claude-haiku-5-5",
+        name: "Claude Haiku 5.5",
+        detail: "Anthropic’s small, quick model.",
+      },
+      {
+        connection: "anthropic",
+        id: "claude-sonnet-5-6",
+        name: "Claude Sonnet 5.6",
+        detail: "Better at long tasks. Costs more.",
+      },
+    ],
+  },
+  {
     name: "TrustedRouter",
     key: /^sk-tr-v1-/,
     keyPage: "trustedrouter",
@@ -140,7 +159,13 @@ const services = [
   },
 ];
 // Services whose whole catalogue can be browsed one level down.
-const browsable = ["openrouter", "vercel", "deepseek", "trustedrouter"];
+const browsable = [
+  "openrouter",
+  "vercel",
+  "deepseek",
+  "trustedrouter",
+  "anthropic",
+];
 const chatModels = [
   {
     id: "gpt-6.1-terra",
