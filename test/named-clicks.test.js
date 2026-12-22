@@ -32,6 +32,7 @@ function setup({
   reviewMode = () => "all",
   approve = () => true,
   during,
+  now,
 } = {}) {
   const events = [];
   let screen = { frame: "data:image/jpeg;base64,YQ==", controls: [file] };
@@ -60,6 +61,7 @@ function setup({
     read: () => screen.frame,
     patchMatches: (a, b) => a === b,
     delay: noop,
+    ...(now ? { now } : {}),
     reviewMode,
     approve: (proposal) => {
       events.push({ method: "review", proposal });
@@ -177,6 +179,27 @@ test("a missing or repeated name stops the rest of the batch and shows the new s
     // It looked again for about three seconds before giving up.
     assert.ok(events.filter((e) => e.method === "snapshot").length >= 20);
   }
+});
+
+test("a slow screen read still gives up after about three seconds", async () => {
+  // Each look at the screen takes one second on this pretend computer.
+  let clock = 0;
+  const { events, run } = setup({
+    menu: [file],
+    now: () => clock,
+    during() {
+      clock += 1000;
+    },
+  });
+  const bound = await run();
+  const result = await bound([
+    { action: "click", x: 140, y: 40, effect: "none" },
+    { action: "click_name", text: "Save As", effect: "none" },
+  ]);
+  assert.match(result, /^Stopped before clicking "Save As"\. /);
+  const looks = events.filter((e) => e.method === "snapshot").length;
+  // The first look, the press of File, then three timed looks at most.
+  assert.ok(looks <= 6, `${looks} looks`);
 });
 
 test("a click by name waits for a control that appears a moment later", async () => {

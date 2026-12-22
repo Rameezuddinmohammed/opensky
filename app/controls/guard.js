@@ -80,9 +80,11 @@ const stale = () => {
 const needsFocus =
   "Paused · Click the window on the shared screen, then carry on.";
 
-// A click by name gives the screen about 3 seconds to show its control.
+// A click by name gives the screen about 3 seconds to show its control. A
+// slow accessibility read counts against the same time, not extra looks.
 const namedLooks = 20;
 const namedPause = 150;
+const namedTime = 3000;
 // The rest of a batch after a click by name that found no single control.
 class NamedMissing extends Error {}
 // An answer this late may be about a control that wasn't chosen yet when the
@@ -159,6 +161,7 @@ class Guard {
     scrollChanged,
     showLabel,
     delay = wait,
+    now = Date.now,
     reviewMode = () => "all",
     front = () => null,
     clicks = () => null,
@@ -176,6 +179,7 @@ class Guard {
       scrollChanged,
       showLabel,
       delay,
+      now,
       reviewMode,
       front,
       clicks,
@@ -592,7 +596,9 @@ class Guard {
   // ordinary click still follows, from this new observation.
   async named(step, check, adopt) {
     const { signal } = this;
+    const until = this.now() + namedTime;
     for (let looks = 0; looks < namedLooks; looks++) {
+      if (looks && this.now() + namedPause > until) break;
       if (looks) {
         await this.delay(namedPause);
         signal.throwIfAborted();
