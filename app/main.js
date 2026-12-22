@@ -732,6 +732,7 @@ function change(name, value) {
       "shareControls",
       "oneWindow",
       "askStronger",
+      "askEarly",
     ].includes(name)
   )
     stop();
@@ -771,6 +772,7 @@ function settings() {
     slow: !!config.slow,
     holdToTalk: config.holdToTalk === true,
     askStronger: config.askStronger === true,
+    askEarly: config.askEarly === true,
     // Live services hear everything and decide for themselves.
     holdToTalkWorks: process.platform === "win32" && !isLive(connection),
     reviewMode: reviewMode(),
@@ -2518,6 +2520,20 @@ function connect() {
     },
     audioEnabled: !!config.routerAudio,
     localVoice: mode === "chatgpt" && !!config.localVoice,
+    // Off unless they turn it on, since each guess uses their ChatGPT plan.
+    askEarly:
+      mode === "chatgpt" && !!config.localVoice && config.askEarly === true,
+    // Words that stay on this computer. A guess never sends them.
+    local: (text) =>
+      Boolean(
+        spokenStop(text) ||
+        learningCommand(text) ||
+        desktopCommand(text) ||
+        browserCommand(text) ||
+        isWorkflow(text) ||
+        numberCommand(text, numbers.active, config.language) !== undefined ||
+        pointTarget(text, config.language),
+      ),
     language: languageCode(config.language),
     preferences: [
       languageInstructions(config.language),

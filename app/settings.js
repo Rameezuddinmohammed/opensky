@@ -432,6 +432,18 @@ const pages = {
           attempt((on) => set("holdToTalk", on)),
         ),
       hearing(),
+      // Only ChatGPT with speech turned into text here can start early.
+      prefs.voice &&
+        prefs.provider === "chatgpt" &&
+        prefs.hears === "here" &&
+        toggles(
+          tr("Ask ChatGPT before you finish talking"),
+          tr(
+            "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.",
+          ),
+          prefs.askEarly,
+          attempt((on) => set("askEarly", on)),
+        ),
     ];
   },
   language() {

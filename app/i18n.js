@@ -499,6 +499,9 @@ const korean = {
     "말하는 동안 음성과 화면이 {service}(으)로 전송됩니다",
   "Follows along as you talk. Costs more.":
     "말하는 동안 계속 따라갑니다. 비용이 더 듭니다.",
+  "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
+  "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
+    "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
   "Ask {model} when stuck": "막히면 {model}에게 묻기",
   "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.":
     "{model}이(가) 한 단계를 두 번 연속 제대로 하지 못하면 같은 화면에서 {stronger}이(가) 한 번 시도합니다. 비용이 더 듭니다.",
@@ -1364,6 +1367,9 @@ const simplifiedChinese = {
   "Your voice and screen go to {service} while you talk":
     "说话时，你的声音和屏幕会发送给 {service}",
   "Follows along as you talk. Costs more.": "在你说话时实时跟进。费用更高。",
+  "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
+  "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
+    "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
   "Ask {model} when stuck": "卡住时询问 {model}",
   "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.":
     "如果 {model} 连续两次都没把某一步做对，{stronger} 会在同一画面上尝试一次。费用更高。",
@@ -2273,6 +2279,9 @@ const traditionalChinese = {
   "Your voice and screen go to {service} while you talk":
     "說話時，你的聲音和螢幕會傳送給 {service}",
   "Follows along as you talk. Costs more.": "在你說話時同步跟上，費用較高。",
+  "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
+  "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
+    "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",
   "Ask {model} when stuck": "卡住時詢問 {model}",
   "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.":
     "如果 {model} 連續兩次都沒把某一步做對，{stronger} 會在同一畫面上嘗試一次。費用較高。",

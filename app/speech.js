@@ -191,6 +191,8 @@ class Speech {
     this.started = { ...plan, promise };
   }
   discardTranscript() {
+    // Anything asked early from these words no longer stands.
+    if (this.pending?.guessed) this.unguess?.();
     this.pending?.controller.abort();
     this.pending = null;
   }
@@ -260,7 +262,23 @@ class Speech {
       )
       .then(() => {
         pending.settled = true;
-        if (this.pending === pending) this.decide();
+        if (this.pending === pending) {
+          this.decide();
+          // Still the same pause: the AI can start on these words while
+          // the pause confirms them. It acts only if they're the final ones.
+          if (
+            this.pending === pending &&
+            this.guess &&
+            this.active &&
+            !this.held &&
+            !this.started &&
+            !pending.stale &&
+            pending.text?.trim()
+          ) {
+            pending.guessed = true;
+            this.guess(pending.text.trim());
+          }
+        }
         return pending.text;
       });
   }
@@ -422,7 +440,7 @@ class Speech {
       if (
         this.recognize &&
         this.quiet === this.pauseBlocks - 7 &&
-        this.parts.length <= 150 &&
+        this.parts.length <= (this.guess ? 500 : 150) &&
         this.attempts < 2
       ) {
         this.attempts++;

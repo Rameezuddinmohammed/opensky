@@ -103,7 +103,7 @@ async function listen({
   speechEnd = Infinity,
   transcribeMs = 160,
 }) {
-  const heard = { starts: [], ends: [] };
+  const heard = { starts: [], ends: [], guesses: [], dropped: [] };
   let now = 0;
   const waiting = [];
   const said = (at) =>
@@ -133,6 +133,11 @@ async function listen({
       null,
       (text) => whole && text === words,
     );
+  // "Ask ChatGPT before you finish talking": the words it would start on at a
+  // pause, and when talking went on so they were dropped. Older versions
+  // never call these.
+  speech.guess = (text) => heard.guesses.push({ at: now, text });
+  speech.unguess = () => heard.dropped.push(now);
   const blocks = Math.floor(sound.length / size);
   for (let n = 0; n < blocks; n++) {
     now = n * block;
@@ -219,6 +224,30 @@ const noise = [
   ["music alone", chord(10, 1500)],
 ];
 
+// A guess is used when its words are the final ones and talking didn't go
+// on after it. How much sooner ChatGPT starts is the time from the guess to
+// the end of the request.
+const same = (text) =>
+  String(text)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+function guessed(heard, words, end) {
+  const last = heard.guesses.at(-1);
+  const used =
+    !!last &&
+    end !== undefined &&
+    last.at <= end &&
+    !heard.dropped.some((t) => t >= last.at) &&
+    same(last.text) === same(words);
+  return {
+    guesses: heard.guesses.length,
+    guessesDropped: heard.guesses.length - (used ? 1 : 0),
+    guessUsed: used,
+    guessLeadMs: used ? end - last.at : null,
+  };
+}
+
 function median(list) {
   if (!list.length) return null;
   const s = list.toSorted((a, b) => a - b);
@@ -247,6 +276,7 @@ async function main(log = console.log) {
         cutOff: end !== undefined && end < speechEnd - 100,
         endMs: end === undefined ? null : end - speechEnd,
         noiseStarts: heard.starts.filter((t) => t < speechStart - 300).length,
+        ...(local && guessed(heard, c.words, end)),
       });
     }
   // Noise that opens a request sends it to be heard, which costs a call.
@@ -276,6 +306,15 @@ async function main(log = console.log) {
     falseStarts,
     openedBriefly: brief,
     noiseBeforeWords: rows.reduce((n, r) => n + (r.noiseStarts ?? 0), 0),
+    // Only with speech turned into text here and the setting on.
+    askEarly: {
+      guesses: speech.reduce((n, r) => n + (r.guesses ?? 0), 0),
+      used: speech.filter((r) => r.guessUsed).length,
+      dropped: speech.reduce((n, r) => n + (r.guessesDropped ?? 0), 0),
+      medianLeadMs: median(
+        speech.filter((r) => r.guessUsed).map((r) => r.guessLeadMs),
+      ),
+    },
     medianEndMs: {
       "on this computer": median(
         speech
@@ -300,6 +339,13 @@ async function main(log = console.log) {
             : r.cutOff
               ? `cut off ${-r.endMs} ms before the end`
               : `ended ${r.endMs} ms after the last word`
+        }${
+          r.guesses
+            ? r.guessUsed
+              ? `; asking early starts ${r.guessLeadMs} ms sooner` +
+                (r.guessesDropped ? ` (${r.guessesDropped} dropped)` : "")
+              : `; ${r.guessesDropped} early ${r.guessesDropped === 1 ? "try" : "tries"} dropped`
+            : ""
         }`,
       );
     for (const [name] of noise)
