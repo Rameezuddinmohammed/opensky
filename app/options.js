@@ -9,6 +9,7 @@ const options = {
   autoListen: flag,
   localVoice: flag,
   holdToTalk: flag,
+  askStronger: flag,
   slow: flag,
   shareControls: flag,
   oneWindow: flag,
