@@ -318,6 +318,25 @@ const pages = {
           prefs.askStronger,
           attempt((on) => set("askStronger", on)),
         ),
+      // Their own Claude Code, with their own plan, can use this computer
+      // through Opensky. Opensky never sees their Claude sign-in.
+      toggles(
+        tr("Let Claude Code use this computer"),
+        tr(
+          prefs.claudeCode
+            ? "Your own Claude Code can look and act here, with the same reviews and Stop. Add Opensky to Claude Code once with this command."
+            : "Off. Opensky never sees your Claude sign-in.",
+        ),
+        prefs.claudeCode,
+        attempt((on) => set("claudeCode", on)),
+      ),
+      prefs.claudeCode &&
+        h("input.find", {
+          value: prefs.claudeCodeCommand,
+          readOnly: true,
+          "aria-label": tr("Command to add Opensky to Claude Code"),
+          onfocus: (event) => event.target.select(),
+        }),
     ];
   },
   models() {
