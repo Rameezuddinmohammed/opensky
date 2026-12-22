@@ -569,6 +569,31 @@ const korean = {
     "어려운 질문은 백그라운드에서 답하기",
   "Say “take your time” or “get back to me”, or ask something hard, and keep working. The answer waits until the bar is free. It sees your screen once and can’t act. Stop cancels it.":
     "“천천히 해”나 “나중에 알려줘”라고 하거나 어려운 질문을 하고 하던 일을 계속하세요. 답은 막대가 비어 있을 때 나타나요. 화면을 한 번만 보고 아무것도 조작하지 않아요. 중지하면 취소돼요.",
+  "Nothing saved yet. Say “remember that …” and I’ll keep it.":
+    "아직 저장된 게 없어요. “…을 기억해”라고 말하면 기억할게요.",
+  "That isn’t in your instructions.": "지침에 그런 내용이 없어요.",
+  "I already keep that.": "이미 기억하고 있어요.",
+  "Forget this?": "이 내용을 잊을까요?",
+  "Remember this?": "이 내용을 기억할까요?",
+  "Your instructions go to your AI with each request. You can edit them in Settings.":
+    "지침은 요청할 때마다 AI에 함께 전송돼요. 설정에서 수정할 수 있어요.",
+  Forget: "잊기",
+  Remember: "기억하기",
+  Forgotten: "잊었어요",
+  "Got it": "알겠어요",
+  "That’s too long to keep. Say it in one short sentence.":
+    "기억하기엔 너무 길어요. 짧은 한 문장으로 말해 주세요.",
+  "I don’t keep passwords, codes, or card or ID numbers.":
+    "비밀번호, 코드, 카드 번호나 신분증 번호는 기억하지 않아요.",
+  "Your instructions are full. Remove something in Settings first.":
+    "지침이 가득 찼어요. 먼저 설정에서 일부를 지워 주세요.",
+  "The connection closed before the answer came back.":
+    "답이 오기 전에 연결이 끊겼어요.",
+  "ChatGPT took too long to answer.": "ChatGPT 답변이 너무 오래 걸렸어요.",
+  "ChatGPT stopped early.": "ChatGPT가 중간에 멈췄어요.",
+  "Remember what I ask you to": "요청한 것을 기억하기",
+  "Say “remember that …”, “from now on …” or “forget that …”. Each change waits for your yes and goes into Instructions in Settings. Passwords, codes and card or ID numbers are never kept.":
+    "“…을 기억해”, “앞으로는 …”, “…은 잊어”라고 말하세요. 바꿀 때마다 확인을 받고 설정의 지침에 넣어요. 비밀번호, 코드, 카드 번호나 신분증 번호는 저장하지 않아요.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1500,6 +1525,31 @@ const simplifiedChinese = {
   "Answer hard questions in the background": "在后台回答难题",
   "Say “take your time” or “get back to me”, or ask something hard, and keep working. The answer waits until the bar is free. It sees your screen once and can’t act. Stop cancels it.":
     "说“慢慢来”或“回头告诉我”，或者问个难题，然后继续做你的事。答案会等到栏空闲时出现。它只看一次屏幕，不能操作。停止会取消它。",
+  "Nothing saved yet. Say “remember that …” and I’ll keep it.":
+    "还没有保存任何内容。说“记住……”我就会记下。",
+  "That isn’t in your instructions.": "你的指示里没有这条。",
+  "I already keep that.": "我已经记着了。",
+  "Forget this?": "忘掉这条？",
+  "Remember this?": "记住这条？",
+  "Your instructions go to your AI with each request. You can edit them in Settings.":
+    "你的指示会随每个请求发送给你的 AI。你可以在设置中编辑。",
+  Forget: "忘掉",
+  Remember: "记住",
+  Forgotten: "已忘掉",
+  "Got it": "记住了",
+  "That’s too long to keep. Say it in one short sentence.":
+    "太长了，记不下。请用一句短话说。",
+  "I don’t keep passwords, codes, or card or ID numbers.":
+    "我不会保存密码、验证码、卡号或证件号码。",
+  "Your instructions are full. Remove something in Settings first.":
+    "你的指示已满。请先在设置中删掉一些。",
+  "The connection closed before the answer came back.":
+    "答案返回前连接已关闭。",
+  "ChatGPT took too long to answer.": "ChatGPT 回答太久了。",
+  "ChatGPT stopped early.": "ChatGPT 提前停止了。",
+  "Remember what I ask you to": "记住我让你记的事",
+  "Say “remember that …”, “from now on …” or “forget that …”. Each change waits for your yes and goes into Instructions in Settings. Passwords, codes and card or ID numbers are never kept.":
+    "说“记住……”“从现在起……”或“忘掉……”。每次更改都会先征得你的同意，并写入设置中的指示。密码、验证码、卡号或证件号码绝不保存。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2474,6 +2524,31 @@ const traditionalChinese = {
   "Answer hard questions in the background": "在背景回答難題",
   "Say “take your time” or “get back to me”, or ask something hard, and keep working. The answer waits until the bar is free. It sees your screen once and can’t act. Stop cancels it.":
     "說「慢慢來」或「回頭告訴我」，或者問個難題，然後繼續做你的事。答案會等到列空閒時出現。它只看一次螢幕，不能操作。停止會取消它。",
+  "Nothing saved yet. Say “remember that …” and I’ll keep it.":
+    "還沒有儲存任何內容。說「記住……」我就會記下。",
+  "That isn’t in your instructions.": "你的指示裡沒有這條。",
+  "I already keep that.": "我已經記著了。",
+  "Forget this?": "忘掉這條？",
+  "Remember this?": "記住這條？",
+  "Your instructions go to your AI with each request. You can edit them in Settings.":
+    "你的指示會隨每個請求傳送給你的 AI。你可以在設定中編輯。",
+  Forget: "忘掉",
+  Remember: "記住",
+  Forgotten: "已忘掉",
+  "Got it": "記住了",
+  "That’s too long to keep. Say it in one short sentence.":
+    "太長了，記不下。請用一句短話說。",
+  "I don’t keep passwords, codes, or card or ID numbers.":
+    "我不會儲存密碼、驗證碼、卡號或證件號碼。",
+  "Your instructions are full. Remove something in Settings first.":
+    "你的指示已滿。請先在設定中刪掉一些。",
+  "The connection closed before the answer came back.":
+    "答案返回前連線已關閉。",
+  "ChatGPT took too long to answer.": "ChatGPT 回答太久了。",
+  "ChatGPT stopped early.": "ChatGPT 提前停止了。",
+  "Remember what I ask you to": "記住我讓你記的事",
+  "Say “remember that …”, “from now on …” or “forget that …”. Each change waits for your yes and goes into Instructions in Settings. Passwords, codes and card or ID numbers are never kept.":
+    "說「記住……」「從現在起……」或「忘掉……」。每次變更都會先徵得你的同意，並寫入設定中的指示。密碼、驗證碼、卡號或證件號碼絕不儲存。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",
