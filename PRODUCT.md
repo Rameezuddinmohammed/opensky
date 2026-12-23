@@ -146,7 +146,7 @@ If an AI with an API key or your own server omits the action list, writes it as 
 | Rule | What must stay true |
 | --- | --- |
 | **RUN-1** | Built-in commands, numbers and workflows are recognized before any AI is asked. They never need one. |
-| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once. |
+| **RUN-2** | An AI can ask for 1 to 8 steps at a time. All of them are checked before the first one runs. If one is wrong, none of them run. Each step must say what it does, even if it has no lasting effect. An unknown or missing effect stops the whole group. ChatGPT may send a corrected group once. If an AI sends several groups at once, only the first one runs. It has to look at the new picture before it sends the others again. |
 | **RUN-3** | Only one task controls the desktop at a time. |
 | **RUN-4** | What’s on the screen, and what an AI says, is never treated as an instruction from you. |
 | **RUN-5** | With an API key or your own server, Opensky pauses after 20 rounds with the AI, so it can’t go on forever. |

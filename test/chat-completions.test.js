@@ -419,3 +419,76 @@ test("a server's own error never blames the model", async () => {
     assert.deepEqual([calls, errors], [1, [message]]);
   }
 });
+
+test("only the first of several calls runs, and the others wait for a new screen", async () => {
+  const errors = [],
+    actions = [],
+    answers = [],
+    sent = [];
+  const step = (x) => ({ action: "click", effect: "none", x, y: 200 });
+  const calls = [1, 2, 3].map((n) => ({
+    id: "call-" + n,
+    type: "function",
+    function: {
+      name: "desktop",
+      arguments: JSON.stringify({ steps: [step(n * 100)] }),
+    },
+  }));
+  const client = makeClient(async (_, { body }) => {
+    sent.push(JSON.parse(body).messages);
+    return Response.json({
+      choices: [
+        {
+          message:
+            sent.length === 1
+              ? { role: "assistant", tool_calls: calls }
+              : { content: "The first box is checked." },
+        },
+      ],
+    });
+  }, errors);
+  client.act = async (steps) => void actions.push(steps);
+  client.done = (text) => answers.push(text);
+  await client.ask("Check these three boxes");
+  assert.deepEqual(actions, [[step(100)]]);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(answers, ["The first box is checked."]);
+  // Services refuse a history in which a call has no result.
+  const results = sent[1].filter(({ role }) => role === "tool");
+  assert.deepEqual(
+    results.map((m) => m.tool_call_id),
+    ["call-1", "call-2", "call-3"],
+  );
+  assert.equal(results[0].content, "Executed");
+  for (const { content } of results.slice(1))
+    assert.match(content, /^Not sent\./);
+});
+
+test("an unknown tool or a repeated call stops all calls that came with it", async () => {
+  const good = toolCall("a", "desktop");
+  for (const [others, expected] of [
+    [[toolCall("b", "shell")], /Unsupported tool request/],
+    [[toolCall("a", "desktop")], /Duplicate tool request/],
+    [[toolCall("", "desktop")], /Unsupported tool request/],
+    [[null], /Unsupported tool request/],
+  ]) {
+    const errors = [];
+    await makeClient(
+      async () =>
+        Response.json({
+          choices: [{ message: { tool_calls: [good, ...others] } }],
+        }),
+      errors,
+    ).ask("Scroll down");
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], expected);
+  }
+});
+function toolCall(id, name) {
+  const steps = [{ action: "scroll", effect: "none", dy: 90 }];
+  return {
+    id,
+    type: "function",
+    function: { name, arguments: JSON.stringify({ steps }) },
+  };
+}

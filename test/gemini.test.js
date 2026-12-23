@@ -1259,7 +1259,7 @@ test("only unique, confident, whole lines can refine a label", () => {
   assert.equal(link([...copy, ...copyLink]), null);
 });
 
-test("Gemini pairs a single tool with the exact screen and refuses parallel input", async (t) => {
+test("Gemini pairs the first tool with the exact screen and holds back parallel input", async (t) => {
   for (const multiple of [false, true]) {
     const sent = [];
     const frames = [blue, red];
@@ -1279,9 +1279,17 @@ test("Gemini pairs a single tool with the exact screen and refuses parallel inpu
     });
     await flush();
     assert.deepEqual(actions, []);
-    assert.deepEqual(sent, multiple ? [] : [{ frame: blue, steps: label }]);
-    if (multiple) assert.match(errors[0], /new screen/);
-    else assert.deepEqual(errors, []);
+    assert.deepEqual(sent, [{ frame: blue, steps: label }]);
+    assert.deepEqual(errors, []);
+    const { functionResponses } = ws.sent.find(
+      (m) => m.toolResponse,
+    ).toolResponse;
+    assert.deepEqual(
+      functionResponses.map(({ id }) => id),
+      multiple ? [call.id, "two"] : [call.id],
+    );
+    if (multiple)
+      assert.match(functionResponses[1].response.output, /^Not sent\./);
   }
 });
 

@@ -373,6 +373,11 @@ class UnsupportedCommand extends Error {
   }
 }
 
+// Each call needs its own picture. If several come at once, the first one runs,
+// and the AI hears this about the others.
+const oneAtATime =
+  "Not sent. Send one call at a time and inspect the new screen before the next one.";
+
 // Only a client with the person's permission and a one-use observation can
 // resolve a reference. Raw references must never reach the input executor.
 // A click by name can follow a step that changes the screen. Opensky looks
@@ -564,6 +569,7 @@ module.exports = {
   InvalidStepCount,
   InvalidEffect,
   UnsupportedCommand,
+  oneAtATime,
   openHint,
   shortcutHint,
   supportsReferences,
