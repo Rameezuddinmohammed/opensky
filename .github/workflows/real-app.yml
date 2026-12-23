@@ -1,0 +1,96 @@
+name: Real app
+# The real Opensky on GitHub's own Windows and Linux machines: a pretend
+# person clicks and speaks (a tone stands in for a voice, and a stand-in
+# answers for the AI), the built app is started and measured, and real speech
+# recognition runs on recorded speech. Screens and timings are kept.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/test-pass]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  real:
+    name: Real app · ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check package sources and install hooks before installation
+        run: node scripts/check-lockfile.js
+      - run: npm ci --ignore-scripts
+      - name: Speak, click and type in the real app
+        timeout-minutes: 10
+        shell: bash
+        env:
+          OPENSKY_PROOF: ${{ runner.temp }}/proof/spoken
+          OPENSKY_TIMINGS: "1"
+        run: |
+          mkdir -p "$RUNNER_TEMP/spoken"
+          run=(node scripts/start.js scripts/spoken-window.js "$RUNNER_TEMP/spoken")
+          status=0
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo -n apt-get update -qq
+            sudo -n apt-get install -y --no-install-recommends openbox dbus-x11 \
+              at-spi2-core python3-dbus python3-xlib
+            xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- \
+              bash -c 'openbox & sleep 1; "$@"' bash "${run[@]}" || status=$?
+          else
+            "${run[@]}" || status=$?
+          fi
+          cp "$RUNNER_TEMP/spoken/opensky/timings.jsonl" "$OPENSKY_PROOF/" 2>/dev/null || true
+          node scripts/timings.js "$OPENSKY_PROOF/timings.jsonl" || true
+          exit $status
+      - name: Windows arrows, typing and focus in local windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          node scripts/run-window.js windows-arrows
+          node scripts/run-window.js windows-readback
+      - name: Package the app
+        if: always()
+        run: npm run pack -- --publish never
+      - name: Start the built app and measure it while idle
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/measure-windows.ps1 -Root dist/win-unpacked -Out "$env:RUNNER_TEMP/proof/packaged"
+      - name: Real speech recognition and a spoken multi-step task
+        if: always()
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) folder=(dist/win-unpacked/resources/whisper) ;;
+            Linux)
+              npm run whisper -- --test-linux
+              folder=(vendor/whisper/linux-*) ;;
+          esac
+          npm run test:whisper -- "${folder[0]}"
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a npm run bench:desktop:window -- "${folder[0]}"
+          else
+            npm run bench:desktop:window -- "${folder[0]}"
+          fi
+      - name: Keep the screens and timings
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proof-${{ matrix.os }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: warn
+          retention-days: 30

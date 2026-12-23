@@ -10,7 +10,13 @@ const { execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const { app, BrowserWindow, nativeImage, screen } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  nativeImage,
+  screen,
+} = require("electron");
 
 const profile = process.argv[2];
 const mac = process.platform === "darwin";
@@ -240,6 +246,32 @@ async function verify() {
     );
 
   const failures = [];
+  let shots = 0;
+  const proof = async (name, took, problem) => {
+    fs.mkdirSync(env.OPENSKY_PROOF, { recursive: true });
+    const file = (end) =>
+      path.join(
+        env.OPENSKY_PROOF,
+        String(++shots).padStart(2, "0") +
+          "-" +
+          name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60) +
+          end,
+      );
+    try {
+      const { size } = screen.getPrimaryDisplay();
+      const [first] = await desktopCapturer.getSources({
+        types: ["screen"],
+        thumbnailSize: size,
+      });
+      if (first) fs.writeFileSync(file(".png"), first.thumbnail.toPNG());
+    } catch (error) {
+      console.log("     no screenshot: " + error.message);
+    }
+    fs.appendFileSync(
+      path.join(env.OPENSKY_PROOF, "scenarios.jsonl"),
+      JSON.stringify({ name, ok: !problem, ms: took, events }) + "\n",
+    );
+  };
   // `text` is what the editor must have in the end, and `ends` how it ended.
   const scenario = async (
     name,
@@ -263,11 +295,10 @@ async function verify() {
     } catch (error) {
       problem = error;
     }
-    console.log(
-      problem ? "FAIL" : "ok  ",
-      name,
-      `(${Math.round(performance.now() - from)} ms)`,
-    );
+    const took = Math.round(performance.now() - from);
+    console.log(problem ? "FAIL" : "ok  ", name, `(${took} ms)`);
+    // Proof for a person: the screen at the end, the timeline and the time.
+    if (env.OPENSKY_PROOF) await proof(name, took, problem);
     if (problem) {
       failures.push(name);
       console.log("     " + problem.message.replaceAll("\n", "\n     "));
