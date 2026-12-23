@@ -76,6 +76,7 @@ const {
   transcribe,
   endpoint,
   usePackagedWhisper,
+  expectLanguages,
   WhisperUnavailable,
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
@@ -5449,7 +5450,9 @@ else
   app.whenReady().then(() => {
     startedAtLogin = login.launchedAtLogin();
     if (!waylandOnly) login.repair();
-    locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
+    const systemLanguages = app.getPreferredSystemLanguages();
+    locale = language(systemLanguages[0] || app.getLocale());
+    expectLanguages(systemLanguages);
     configPath = path.join(app.getPath("userData"), "preferences.json");
     timings = fileTimings(app.getPath("userData"));
     if (driver.gnome) {
