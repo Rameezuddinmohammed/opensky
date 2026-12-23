@@ -50,6 +50,28 @@ The [inventory task](../scripts/inventory-task.js) opens a second tab in the hid
 
 The test checks each review, the sequence of actions and the displayed result. Stopping during the repaint must prevent the calculator click. Declining the typing step must leave the input empty. Replacing the target during review must prevent the first click.
 
+## Everyday tasks with a real AI
+
+The checks above use simulated models. To see whether a real one does what somebody asked, run this by hand on a Mac, Windows or Linux desktop with Codex signed in to ChatGPT. It uses your plan.
+
+```sh
+npm run test:understanding
+npm run test:understanding -- calendar find
+```
+
+[23 tasks](../scripts/understanding-apps.js) run in 14 small stand-in apps, one at a time in a hidden Electron window. They follow what people ask [Skydive](https://learn.chatgpt.com/docs/features/skydive) for, such as writing an email, formatting a sheet, sorting files or being shown how something works. Some requests contain a word that speech recognition got wrong, such as “undue” for “undo”, and some are corrected halfway. The [test](../scripts/check-understanding.js) uses the production ChatGPT connection, instructions and checks for a batch, and sends the steps to the hidden page. A task passes only if the app ends in the right state. An action that sends, buys, moves or deletes something must say so. Opensky’s approval, target checks and voice aren’t part of it, and nothing reads or controls the real desktop.
+
+Set `OPENSKY_MODEL` for another model and `OPENSKY_SHOW=1` to see each step.
+
+| Version                                        | Model         |   Passed | Median per task | Batches |
+| ---------------------------------------------- | ------------- | -------: | --------------: | ------: |
+| 0.9.9                                          | GPT-6.3 Astra | 19 of 23 |          28.2 s |      94 |
+| ChatGPT sees each new screen, new instructions | GPT-6.3 Astra | 22 of 23 |          13.9 s |      40 |
+| The same, second run                           | GPT-6.3 Astra | 23 of 23 |          11.9 s |      39 |
+| An earlier build with the same change          | GPT-6.1 Terra | 20 of 23 |           9.0 s |       – |
+
+These runs were on 22 December 2026 on one Mac, so a task or two can go either way. In the first of the two Astra runs, the failed task had finished its clicks when the answer didn’t arrive within 90 seconds. In 0.9.9, ChatGPT couldn’t see the picture that came back after its steps and asked for the screen again nearly every time.
+
 ## Reading a result
 
 The commands print one JSON line per case and a summary. The window test then reports the daily report and inventory cases separately. Any mismatch fails the run. A wrong action is an unexpected click or a click on a different control at that point in the sequence. A missing click also fails its case. A false pause is an interruption in a case expected to complete. The gate requires every case to pass, zero wrong actions and zero false pauses.
@@ -72,6 +94,22 @@ The summary's `forMe` part runs Only act on speech meant for me over the 36 made
 
 The `soundWake` part plays made-up finger snaps, whistles, claps and noise (typing, one key, a knock, a door slam, talking, music, hiss, an appliance beep, a glass clink, singing) through [Wake and close with a sound](../app/sound-wake.js). For the snap, the whistle and a clap taught in three tries it counts missed sounds and false wakes, next to the simple way of waking on any sudden 20 dB jump. It also gives the time to check one 20 ms block on this machine. The sounds are [synthesised](../test/sound-samples.js), not recorded, so they show the rules work as intended, not how often a real snap is heard in a real room.
 
+## Rooms and noise during a request
+
+```sh
+npm run bench:rooms
+```
+
+The [room check](../scripts/room-check.js) runs the rooms and in-task sounds of the original Opensky's [voice check](../scripts/check-voice.js) on any computer. That check needs macOS voices and the packaged Whisper server. Here the speech is the two recorded commands and four made-up voices at the same level, played after 3.5 seconds of a quiet room, a fan, a loud fan and a 120 Hz hum. Then 15 sounds (doors, cutlery, typing, a cough, each at three levels) and the six spoken requests play while a request is under way. A stand-in for Whisper hears words exactly when there were some. Real Whisper sometimes makes up words for a noise, so the in-task count here is a lower bound.
+
+| Version | Quiet | Fan | Loud fan | Hum | Noises that stopped the work | Spoken corrections that did |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Our main before the merge | 6/6 | 6/6 | 6/6 | 0/6 | 6/15 | 6/6 |
+| Original Opensky 0.9.10 | 6/6 | 6/6 | 6/6 | 6/6 | 0/15 | 6/6 |
+| After the merge | 6/6 | 6/6 | 6/6 | 6/6 | 0/15 | 6/6 |
+
+On `npm run bench:voice`, the original 0.9.10 detector started listening for steady hiss, loud hiss and music alone and cut off 8 seconds of fast speech over a fan. Ours and the merge did none of that. So the merge keeps our pitch-and-room detector, with the original's very loud room limit, its rule that a sound during a request only stops it once Whisper finds words, and its trimming of the room from the start of a clip.
+
 ## Recovering from a model's mistake
 
 ```sh
@@ -79,3 +117,13 @@ npm run bench:loop
 ```
 
 The [loop runner](../scripts/loop-bench.js) plays a scripted AI through the Chat Completions client that DeepSeek, OpenRouter, Vercel, TrustedRouter, Anthropic and custom endpoints share. The task takes three scrolls and a final answer, so four requests at best. In each case the model makes one common mistake in the middle of the task: too many steps, no steps, a place off the picture, broken JSON, two calls at once, steps written as text or an unknown tool. A case passes when the task finishes, nothing from the broken reply runs and the mistake costs one extra request. Another case repeats the same mistake and must pause without acting. The last repeats it with a stronger model to ask, which must finish the task with one request to that model.
+
+## Scrolling
+
+After a scroll, Opensky compares two pictures to see whether the content moved. This check draws made-up pages in a hidden window, scrolls them and compresses the pictures the way the app does. The pages include pale text, dark pages, code, a chat list, a spreadsheet and pictures.
+
+```sh
+npm run bench:scroll
+```
+
+At least 90% of the scrolls must be noticed. Nothing else may count as one. That covers the opposite direction, a page that dims, selected or replaced text, a menu, and another pane that scrolls while the one under the pointer stays still. A page where every row looks the same stays unconfirmed, because it could have moved either way.

@@ -8,7 +8,7 @@ When I say “scroll down”, my computer already knows which window has focus. 
 
 ## Choose a setup
 
-[Opensky 0.9.9](../README.md#download) turns speech into text on your Mac or Windows PC, with nothing to install. If you have an older version, choose **Check for updates** in the menu bar or tray.
+[Opensky 0.9.10](../README.md#download) turns speech into text on your Mac or Windows PC, with nothing to install. If you have an older version, choose **Check for updates** in the menu bar or tray.
 
 <p align="center">
   <img src="screenshots/setup-ai.png" width="60%" alt="Choose your AI: ChatGPT, this computer, an API key or your own server">
@@ -18,7 +18,7 @@ When I say “scroll down”, my computer already knows which window has focus. 
 
 In setup, choose **Use an API key** and paste a [Google AI Studio key](https://aistudio.google.com/apikey). It starts with **Gemini 4 Live**. Already have OpenRouter credits? Paste that key, then turn on **Live conversation** for **Gemini 3.8 Live**. Both stream microphone audio and sample the selected screen while listening, even during silence. Close private windows on that screen before you start. Press **Stop** to end sharing. [What leaves your computer](../SECURITY.md) · [API costs](costs.md)
 
-On Mac and Windows, Opensky starts on the main display. If you have more than one, choose another under **Settings → More → Screen to share until you quit**. Changing the display ends the current session.
+On Mac, Windows and X11, switching windows while listening can share another entire screen, even while you’re quiet. To keep another display private, choose a screen in **Settings → More → Screen to share until you quit** before listening. Changing the setting ends the current session.
 
 In my [changing-screen test](latency.md), Gemini 4 Live took a median **1.31 seconds** after the voice clip ended to request a label for the new background color. That clock stops before the label appears.
 
@@ -62,9 +62,13 @@ The [speech detector](../app/speech.js) works in 20 ms blocks. On the local spee
 
 **What you’ve said so far decides how long it waits.** If the words are a whole command that runs on this computer, such as “scroll down”, “open Chrome” or “new tab”, it goes straight to the desktop controller after those 260 ms. Anything else could be half a sentence, so Opensky waits for **1.2 seconds** of quiet before it takes the model route. A finished English sentence, one that Whisper ends with a full stop, question mark or exclamation mark and that doesn’t end on a word like “and”, “to” or “the”, needs only **0.7 seconds**. Go on within that time and it stays one request. That includes “click”, typing and keys such as Return, because “click” is often followed by what to click. The bar keeps listening during the pause, with **Stop** in reach, and nothing goes to an AI until it’s over.
 
-If you keep talking, Opensky discards the early transcript. It starts one ahead of the 260 ms at most twice per utterance, only on clips up to three seconds long. Otherwise it starts when they’re over. A short noise doesn’t restart the wait. Steady background sound doesn’t count as speech, and a sound with no pitch can’t start a request ([VOICE-14](../PRODUCT.md#voice)). Stop cancels pending work. Whisper can still mishear a command, so stay at the keyboard.
+If you keep talking, Opensky discards the early transcript. It starts one ahead of the 260 ms at most twice per utterance, only on clips up to three seconds long. Otherwise it starts when they’re over. If your computer needs 0.3 seconds or more for a clip, Opensky shows no previews, so nothing holds up the final transcript. Above 0.6 seconds it also starts early only once. A short noise doesn’t restart the wait. Stop cancels pending work. Whisper can still mishear a command, so stay at the keyboard. A short noise doesn’t restart the wait. Steady background sound doesn’t count as speech, and a sound with no pitch can’t start a request ([VOICE-14](../PRODUCT.md#voice)). Stop cancels pending work. Whisper can still mishear a command, so stay at the keyboard.
 
 **A first step can start before you finish.** If you say “Open Chrome and search for flights to Goa”, Opensky doesn’t need the end of the sentence to know that Chrome should open. While you keep talking, it checks what Whisper has heard so far, at most four times per request, from 0.8 to 6 seconds in. When two checks in a row agree that the sentence starts with opening a listed app or folder, or a scroll, followed by “and” or “then” and more words, it starts that step. Launching an app takes a second or more, so by the time you stop talking the window is often ready, and the AI sees it in the first screenshot. It never clicks, types or presses keys early, and words like “no” or “wait” after the first part hold everything back. If the finished sentence starts differently, Opensky runs nothing more. English only for now. [VOICE-13](../PRODUCT.md#voice)
+
+**A loud block is loud compared with the room.** The detector keeps the quietest moment of the last second as the level of the room. A block counts as speech if it’s above a fixed level, at least four times that level, and has a pitch the way a voice does, so a fan, hiss, typing or a bang doesn’t start a request. Sound that stays loud and even for a whole second becomes the room. Until the microphone has heard either a quiet moment or a whole second, nothing starts, so a hum that was already there when it opened doesn’t become a request. Words said in that first second are kept. We kept this detector over the original Opensky’s three-second one because it tested better on both our runner and a copy of the original’s room and in-task noise checks; see [the benchmarks](desktop-benchmarks.md#hearing-where-a-request-ends).
+
+**A sound during a request only stops it if there are words in it.** Transcription starts about 0.25 seconds after the sound does. Until there’s an answer, the running request doesn’t start another step.
 
 If the AI gets a voice clip directly, Opensky has no words to look at. It waits for 1.2 seconds of quiet, or 0.9 seconds with ChatGPT’s **Fast** mode.
 
@@ -74,10 +78,10 @@ If the AI gets a voice clip directly, Opensky has no words to look at. It waits 
 
 I played “Scroll down” and “Scroll up” in real time through the voice pipeline, alternating directions. I used two generated clips, one per direction. Each run started on the green middle section of a three-color page. The controller sent a wheel event to a hidden Electron window. The test checked both the expected new color at the edge of the page and the direction of the document’s scroll position.
 
-| Connection | First action, median | First changed pixels, median | Range | Correct |
-| --- | ---: | ---: | ---: | ---: |
-| [Whisper with ChatGPT connected](benchmarks/scroll-chatgpt.jsonl) | 260.5 ms | 266 ms | 265–269 ms | 10/10 |
-| [Whisper alone](benchmarks/scroll-local.jsonl) | 260.45 ms | 267 ms | 262–271 ms | 10/10 |
+| Connection                                                        | First action, median | First changed pixels, median |      Range | Correct |
+| ----------------------------------------------------------------- | -------------------: | ---------------------------: | ---------: | ------: |
+| [Whisper with ChatGPT connected](benchmarks/scroll-chatgpt.jsonl) |             260.5 ms |                       266 ms | 265–269 ms |   10/10 |
+| [Whisper alone](benchmarks/scroll-local.jsonl)                    |            260.45 ms |                       267 ms | 262–271 ms |   10/10 |
 
 Both medians fall in my **200–300 ms** target range for a familiar voice shortcut. Every warm trial finished in under 300 ms. The 1 ms gap is too small to prefer one setup. The pause itself takes about 260 ms.
 
@@ -86,6 +90,23 @@ Both medians fall in my **200–300 ms** target range for a familiar voice short
 - **Limits** include repeated synthetic clips, a warm server and a single machine. The test skips microphone hardware, OS input injection, other applications and physical display scanout. It fails on a screenshot request or a remote model turn. The signed-in test includes an account check and session setup outside the timed section.
 
 [OpenAI’s visual reaction test](https://openai.com/index/meet-skydive/) starts when new information appears on screen and ends at a click. A full desktop task can require many such decisions. The scroll timings above answer a different question and can’t establish a speed advantage over [Skydive](https://learn.chatgpt.com/docs/features/skydive).
+
+## How well it hears
+
+On a Mac, [this test](../scripts/check-voice.js) streams 16 spoken requests in two macOS voices through the voice pipeline and the packaged speech server, at the speed of a microphone. It adds room noise to the audio and plays noises while a request is under way. Nothing is recorded or sent. Pass the folder with the speech server, such as the one in an installed app.
+
+```sh
+npm run test:voice -- /Applications/Opensky.app/Contents/Resources/whisper
+```
+
+| Room     | 0.9.9, requests that ended | 0.9.10, requests that ended | 0.9.10, every word right | From the end of speech |
+| -------- | -------------------------: | --------------------------: | -----------------------: | ---------------------: |
+| Quiet    |                   32 of 32 |                    32 of 32 |                       25 |                 0.91 s |
+| Fan      |                    0 of 32 |                    32 of 32 |                       21 |                 0.80 s |
+| Loud fan |                    0 of 32 |                    32 of 32 |                       15 |                 0.69 s |
+| Hum      |                    0 of 32 |                    32 of 32 |                       25 |                 0.72 s |
+
+While Opensky worked on a request, 12 of 15 doors, coughs and similar noises stopped it in 0.9.9. In 0.9.10, 1 or 2 of 15 do, when Whisper hears a word in one. All 32 spoken corrections still interrupted. These are synthetic voices and noises on one Mac, measured on 22 December 2026. The Mac was busy with other work during the last run. A wrong word doesn’t always matter, because the AI is told that words can be misheard.
 
 ## Run the test
 

@@ -4,7 +4,7 @@ const { settleEarly, earlyNote } = require("./early");
 const { difficulty } = require("./effort");
 const { laterInstructions } = require("./later");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
-const { instructions } = require("./realtime");
+const { quickInstructions: instructions } = require("./realtime");
 const {
   tool,
   validate,
@@ -67,6 +67,9 @@ function requestFailure(error) {
   }
 }
 
+// What the history says about a request that never got its answer.
+const interrupted =
+  "The user interrupted this before it was finished. Some of it may be done. Continue it only if the next request is about it.";
 class ChatCompletions {
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
@@ -86,6 +89,7 @@ class ChatCompletions {
       (audio, pending, early) => this.ask(null, audio, pending, early),
       this.prepare,
       this.rate,
+      this.working,
     );
   }
   audio(data) {
@@ -107,7 +111,7 @@ class ChatCompletions {
         this.status("Transcribing locally…");
         text = await this.speech.transcript(audio, turn.signal, pending);
         if (turn.signal.aborted) return;
-        if (!text) return noTranscript(this);
+        if (!text) return noTranscript(this, pending);
         this.partial?.(text);
         if (early) {
           // The first step already started while the person was talking.
@@ -151,8 +155,11 @@ class ChatCompletions {
         note ??= this.correct?.(text);
         audio = null;
       }
+      // “I meant green” about unfinished work asks for that work, not an answer.
       const dialogue =
-        !audio && conversation(text, this.history, this.preferences);
+        !audio &&
+        this.history.at(-1)?.content !== interrupted &&
+        conversation(text, this.history, this.preferences);
       const messages = dialogue || [
         { role: "system", content: instructions + "\n" + this.preferences },
         ...this.history,
@@ -163,6 +170,7 @@ class ChatCompletions {
             input_audio: { format: "wav", data: audio.split(",")[1] },
           }
         : { type: "text", text: note ?? text };
+      this.unfinished = { text };
       // Off unless they turn it on: a request that needs more thought runs on
       // the stronger model of the same service, within the hourly cap.
       const harder =
@@ -252,7 +260,11 @@ class ChatCompletions {
               429: label + " rate limit reached. Try again shortly.",
               529: label + " is busy. Try again shortly.",
             }[res.status] ||
-              label + " returned " + res.status + ". Check model availability.",
+              label +
+                " returned " +
+                res.status +
+                // From 500 on it's the server that failed, not the request.
+                (res.status < 500 ? ". Check model availability." : "."),
           );
         const message = await this.read(
           res,
@@ -267,11 +279,8 @@ class ChatCompletions {
         if (!message.tool_calls?.length) {
           if (typeof message.content !== "string" || !message.content.trim())
             throw Error("No answer from this model.");
-          this.history = [
-            ...this.history,
-            { role: "user", content: text || "Previous spoken request" },
-            { role: "assistant", content: message.content },
-          ].slice(-8);
+          this.unfinished = null;
+          this.remember(text, message.content);
           let answer = message.content;
           if (
             desktopAsText(answer) &&
@@ -429,7 +438,17 @@ class ChatCompletions {
       this.tr?.(text, values) ?? text.replace("{provider}", values.provider)
     );
   }
+  remember(text, answer) {
+    this.history = [
+      ...this.history,
+      { role: "user", content: text || "Previous spoken request" },
+      { role: "assistant", content: answer },
+    ].slice(-8);
+  }
   interrupt() {
+    // “No, make it green” only makes sense next to the request it corrects.
+    if (this.unfinished) this.remember(this.unfinished.text, interrupted);
+    this.unfinished = null;
     this.turn?.abort();
     this.speech.reset();
     this.cancel();
@@ -439,6 +458,7 @@ class ChatCompletions {
     this.turn?.abort();
     this.speech.reset();
     this.history = [];
+    this.unfinished = null;
   }
   fail(message) {
     if (this.closed) return;

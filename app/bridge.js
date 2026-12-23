@@ -15,12 +15,14 @@ const maxRequest = 64 * 1024;
 
 function bridgePaths(userData, platform = process.platform) {
   const id = createHash("sha256").update(userData).digest("hex").slice(0, 16);
+  // Paths follow the platform asked about, not the one running the check.
+  const { join } = platform === "win32" ? path.win32 : path.posix;
   return {
     address:
       platform === "win32"
         ? `\\\\.\\pipe\\opensky-${id}`
-        : path.join(userData, "bridge.sock"),
-    file: path.join(userData, "bridge.json"),
+        : join(userData, "bridge.sock"),
+    file: join(userData, "bridge.json"),
   };
 }
 
@@ -28,15 +30,16 @@ function bridgePaths(userData, platform = process.platform) {
 function defaultUserData(env = process.env, platform = process.platform) {
   if (env.OPENSKY_USER_DATA) return env.OPENSKY_USER_DATA;
   const home = require("node:os").homedir();
+  const { join, isAbsolute } = platform === "win32" ? path.win32 : path.posix;
   const base =
     platform === "win32"
-      ? env.APPDATA || path.join(home, "AppData", "Roaming")
+      ? env.APPDATA || join(home, "AppData", "Roaming")
       : platform === "darwin"
-        ? path.join(home, "Library", "Application Support")
-        : env.XDG_CONFIG_HOME && path.isAbsolute(env.XDG_CONFIG_HOME)
+        ? join(home, "Library", "Application Support")
+        : env.XDG_CONFIG_HOME && isAbsolute(env.XDG_CONFIG_HOME)
           ? env.XDG_CONFIG_HOME
-          : path.join(home, ".config");
-  return path.join(base, "Opensky");
+          : join(home, ".config");
+  return join(base, "Opensky");
 }
 
 const same = (a, b) => {
