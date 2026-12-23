@@ -190,7 +190,12 @@ class Sounds {
         b.parts.push(d);
       else {
         this.burst = null;
-        this.waiting = { ...summary(b.parts), quietBefore: b.quietBefore, t };
+        this.waiting = {
+          ...summary(b.parts),
+          quietBefore: b.quietBefore,
+          t,
+          start: b.start,
+        };
       }
     } else if (
       !this.tone &&
@@ -204,6 +209,7 @@ class Sounds {
       }
       this.burst = {
         parts: [d],
+        start: t,
         peak: d.energy,
         quietBefore: t - this.lastLoud > quietBefore,
       };
@@ -325,9 +331,24 @@ function matches(e, template) {
   );
 }
 
+// A key or mouse button pressed when the sound started made that sound. The
+// computer's own record of input says how long ago that was; audio reaches
+// here a little later than it happened, so allow for that.
+const pressBefore = 350;
+const pressAfter = 120;
+function fromInput(heardAgo, pressedAgo) {
+  if (typeof pressedAgo !== "number" || !(pressedAgo >= 0)) return false;
+  return (
+    pressedAgo >= heardAgo - pressAfter && pressedAgo <= heardAgo + pressBefore
+  );
+}
+
 // Says when the chosen sound is heard.
 class SoundWake {
-  constructor({ rate, sound, template, wait = 0 }) {
+  constructor({ rate, sound, template, wait = 0, pressedAgo }) {
+    // How many milliseconds ago a key or mouse button was last pressed, or
+    // null where the computer doesn't say.
+    this.pressedAgo = pressedAgo;
     if (!sounds.includes(sound)) throw Error("Unknown sound.");
     if (sound === "mine" && !template) throw Error("No sound was taught.");
     this.sounds = new Sounds(rate);
@@ -345,7 +366,12 @@ class SoundWake {
       this.resting--;
       return false;
     }
-    if (!found.some(this.heard)) return false;
+    const heard = found.find(this.heard);
+    if (!heard) return false;
+    if (heard.kind === "burst" && this.pressedAgo) {
+      const heardAgo = (this.sounds.time - heard.start) * blockMs;
+      if (fromInput(heardAgo, this.pressedAgo())) return false;
+    }
     this.resting = rest;
     return true;
   }
@@ -467,6 +493,7 @@ function soundCommand(text) {
   return on ? on[1] : null;
 }
 module.exports = {
+  fromInput,
   SoundWake,
   SoundTeacher,
   Sounds,

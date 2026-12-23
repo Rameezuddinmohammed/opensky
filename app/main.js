@@ -1557,7 +1557,19 @@ function earFor(rate) {
   const chosen = soundChosen();
   // A new ear waits a second, so the end of the sound that just woke or
   // closed Opensky can't count twice.
-  return chosen ? new SoundWake({ rate, ...chosen, wait: 1000 }) : null;
+  // A snap that starts as a key or mouse button goes down was that key.
+  const pressedAgo = driver.pressedAgo
+    ? () => {
+        try {
+          return driver.pressedAgo();
+        } catch {
+          return null;
+        }
+      }
+    : undefined;
+  return chosen
+    ? new SoundWake({ rate, ...chosen, wait: 1000, pressedAgo })
+    : null;
 }
 ipcMain.on("standby-audio", (event, bytes) => {
   if (event.sender !== bar?.webContents || voice || setup?.trial) return;
