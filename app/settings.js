@@ -176,6 +176,7 @@ function aiLine() {
 function aiStatus() {
   const id = prefs.provider;
   if (id === "chatgpt") return tr("Signed in");
+  if (id === "antigravity") return tr("Signed in to Antigravity");
   if (["here", "ollama", "studio", "minicpm"].includes(id))
     return tr("On {computer}", { computer: here() });
   const saved = prefs.credentials[id];
@@ -591,6 +592,11 @@ const pages = {
         tr("Your own server"),
         tr("On your network or online"),
         setup("server"),
+      ),
+      opens(
+        "Antigravity",
+        tr("Google’s own agy, with your Google AI plan"),
+        setup("antigravity"),
       ),
       tip(tr("Your current AI stays connected until the new one works.")),
     ];

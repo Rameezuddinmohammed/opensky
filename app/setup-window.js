@@ -21,6 +21,7 @@ const steps = [
   "local",
   "key",
   "server",
+  "antigravity",
   "access",
   "shortcut",
   "practice",

@@ -36,6 +36,7 @@ const heights = {
   local: 0.24,
   key: 0.24,
   server: 0.24,
+  antigravity: 0.24,
   access: 0.36,
   shortcut: 0.47,
   practice: 0.56,
@@ -56,6 +57,7 @@ const place = {
   local: "ai",
   key: "ai",
   server: "ai",
+  antigravity: "ai",
 };
 const at = (name) => path().indexOf(place[name] || name);
 
@@ -394,6 +396,62 @@ const screens = {
           : link(tr("Decide later"), after),
       ),
     );
+  },
+  // Google’s own agy does the thinking with their Google AI plan. Opensky
+  // starts it as installed and never sees the Google sign-in.
+  async antigravity() {
+    if (trouble) {
+      show(
+        copy(
+          tr("Antigravity isn’t connected yet"),
+          tr("Nothing has changed. You can try again or choose another way."),
+          true,
+        ),
+        h(".card.in.d2", null, line("no", tr("Antigravity"), tr(trouble))),
+        foot(
+          link(tr("Choose another way"), () => go("ai")),
+          primary(tr("Try again"), () => go("antigravity")),
+        ),
+      );
+      return;
+    }
+    const find = line(
+      "go",
+      tr("Find Antigravity on {computer}", { computer: here() }),
+      tr("Google’s agy, as you installed it"),
+    );
+    const sign = line("", tr("Sign in"), tr("Opens in your browser"));
+    const next = primary(tr("Continue"), after, { disabled: true });
+    show(
+      copy(
+        tr("Connecting Antigravity"),
+        tr(
+          "Requests use your Google AI plan. Only for you, and only while you’re here.",
+        ),
+        true,
+      ),
+      h(".card.in.d2", null, find, sign),
+      foot(next),
+    );
+    const mine = token;
+    const current = () => mine === token;
+    try {
+      // Finds agy and, if it asks, waits while they sign in there.
+      await sky.invoke("antigravity");
+      if (!current()) return;
+      find.state("ok", tr("Found"));
+      sign.state("ok", tr("Signed in"));
+      prefs = await sky.invoke("connect", {
+        connection: "antigravity",
+        model: "agy",
+      });
+      if (!current()) return;
+      view.querySelector("h1").textContent = tr("Antigravity is connected");
+      next.disabled = false;
+      next.focus();
+    } catch (error) {
+      if (current()) go("antigravity", reason(error));
+    }
   },
   async chatgpt() {
     if (trouble) {

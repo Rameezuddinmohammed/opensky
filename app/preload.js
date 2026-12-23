@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld("sky", {
         "checkUpdates",
         "openLink",
         "openSetup",
+        "antigravity",
         "teachSound",
         "live-offer",
       ].includes(name)
