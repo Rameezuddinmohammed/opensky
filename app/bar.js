@@ -384,10 +384,10 @@ function reset() {
   context = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
-  hearing?.stop();
-  hearing = null;
-  mixer?.close();
-  mixer = null;
+  computerTrack?.stop();
+  computerTrack = null;
+  soundMixer?.close();
+  soundMixer = null;
   voice = audioReady = busy = waiting = muted = false;
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
@@ -454,8 +454,8 @@ function stopStandby() {
   standbyStream = null;
 }
 // This computer's own sound, when they turned that on, and what mixes it in.
-let hearing = null;
-let mixer = null;
+let computerTrack = null;
+let soundMixer = null;
 // Two-way voice: one call at a time, which the main process can end.
 let liveCall = null;
 function dropLive() {
@@ -530,16 +530,16 @@ async function startVoice(automatic, trialId) {
       sound?.stop();
       return;
     }
-    hearing = sound;
+    computerTrack = sound;
   }
   // Two-way voice rides on the same microphone. The regular path below
   // keeps running, for spoken answers to a question and for the sound that
   // closes Opensky, and takes over if the call can't be made.
   if (session.live) {
     let heard = track;
-    if (hearing && session.sound === "call") {
-      mixer = new AudioContext();
-      heard = mixSound(mixer, track, hearing);
+    if (computerTrack && session.sound === "call") {
+      soundMixer = new AudioContext();
+      heard = mixSound(soundMixer, track, computerTrack);
     }
     startLive(heard, v);
   }
@@ -579,7 +579,7 @@ async function startVoice(automatic, trialId) {
     .connect(context.destination);
   // This computer's sound goes separately, so only the AI gets it: never the
   // sound that closes Opensky, and never an answer to one of its questions.
-  if (hearing && session.sound === "stream") {
+  if (computerTrack && session.sound === "stream") {
     const heard = new AudioWorkletNode(context, "pcm");
     heard.port.onmessage = ({ data }) => {
       if (voice && v === version && data?.byteLength === rate / 25)
@@ -589,7 +589,7 @@ async function startVoice(automatic, trialId) {
         );
     };
     context
-      .createMediaStreamSource(new MediaStream([hearing]))
+      .createMediaStreamSource(new MediaStream([computerTrack]))
       .connect(heard)
       .connect(context.destination);
   }

@@ -187,5 +187,5 @@ test("this computer's sound is wired only to the AI, behind the setting", () => 
   );
   // The bar sends it on its own channel, never on the microphone's.
   assert.match(bar, /sky\.send\(\s*"computer-audio"/);
-  assert.doesNotMatch(bar, /sky\.send\("audio", [^)]*hearing/);
+  assert.doesNotMatch(bar, /sky\.send\("audio", [^)]*computerTrack/);
 });
