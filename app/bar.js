@@ -499,9 +499,17 @@ async function startVoice(automatic, trialId) {
   // A request has its own microphone. Listening for a sound waits.
   stopStandby();
   show("listening");
-  const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-  });
+  const mic = await navigator.mediaDevices
+    .getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+      },
+    })
+    .catch((cause) => {
+      throw Error(micTrouble(cause), { cause });
+    });
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());
     return;
