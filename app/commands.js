@@ -504,8 +504,25 @@ function validateModel(steps) {
     throw Error("The model sent an invalid response.");
   return steps;
 }
+// Ask for one new plan before dispatch. Never infer a full screenshot
+// from a missing rectangle, or run even the valid prefix of a bad batch.
+function correction(steps, error, { view, rounds, steps: size }) {
+  if (Array.isArray(steps) && steps.some(usesReference)) return;
+  if (Array.isArray(steps) && steps.length > maxSteps)
+    return `Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`;
+  if (!view.region && error instanceof InvalidPosition)
+    return "Give x and y from 0 to 1000 on the latest image. For copy_region give x, y, w and h of the requested image. To copy text, use the app's Copy command. If the target is unclear, ask the user.";
+  if (rounds === 1 && error instanceof UnsupportedCommand)
+    return error.message + ". " + error.hint;
+  // Only clients that say how many steps fit can ask again for a missing or
+  // empty list.
+  if (size && error instanceof InvalidStepCount)
+    return `Send a steps array with ${size} in the next desktop call.`;
+}
+
 module.exports = {
   chineseCommands,
+  correction,
   cleanTranscript,
   spoken,
   withoutCommandPrefix,

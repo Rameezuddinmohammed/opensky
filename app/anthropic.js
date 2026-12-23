@@ -107,7 +107,6 @@ function reply(data) {
 class Anthropic extends WhisperGateway {
   static label = "Anthropic";
   static endpoint = base + "/messages";
-  static correctBatchSize = true;
   authorization() {
     return this.key ? headers(this.key) : {};
   }
