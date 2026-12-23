@@ -250,6 +250,16 @@ function packagedWhisper() {
   whisper = server;
   usePackagedWhisper(server);
 }
+// Load speech soon after Opensky opens, so the first spoken command doesn't
+// wait for the model. The server keeps running until Opensky closes anyway.
+// After a sign-in, wait a little longer so the desktop finishes starting.
+function preloadWhisper(wait = delay) {
+  if (!whisper || whisper.incomplete || config.voice === false) return;
+  if (!whisperLanguage(config.language) || hearsDirectly()) return;
+  wait(startedAtLogin ? 20000 : 1500)
+    .then(() => whisper.start())
+    .catch(() => {});
+}
 let config = {},
   configPath,
   shortcut,
@@ -3400,6 +3410,7 @@ else
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
+    preloadWhisper();
     session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {
       if (waylandOnly || req.frame !== bar.webContents.mainFrame)
         return callback(null);
