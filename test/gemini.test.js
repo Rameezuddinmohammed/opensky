@@ -1399,3 +1399,59 @@ test("Gemini can restore missing spaces only where matching visible text confirm
   assert(!status.some((s) => s.includes("private thought")));
   assert.deepEqual(actions, []);
 });
+
+test("a call that Gemini sends while another one runs is answered, not sent", async (t) => {
+  for (const provider of ["gemini", "routerlive"]) {
+    const running = Promise.withResolvers();
+    const ran = [];
+    const { bot, answers, errors } = setup(t, provider, {
+      bind: () => async (steps) => {
+        ran.push(...steps);
+        await running.promise;
+      },
+    });
+    const ws = await start(bot);
+    await bot.ask("Tick both boxes");
+    const call = (id, x) => {
+      const args = { steps: [{ action: "click", x, y: 100, effect: "none" }] };
+      ws.message(
+        bot.direct
+          ? { toolCall: { functionCalls: [{ id, name: "desktop", args }] } }
+          : {
+              type: "response.done",
+              response: {
+                status: "completed",
+                output: [
+                  {
+                    type: "function_call",
+                    call_id: id,
+                    name: "desktop",
+                    status: "completed",
+                    arguments: JSON.stringify(args),
+                  },
+                ],
+              },
+            },
+      );
+    };
+    call("one", 100);
+    await flush();
+    call("two", 900);
+    await flush();
+    const sent = JSON.stringify(ws.sent.at(-1));
+    assert.match(sent, /"two"/);
+    assert.match(sent, /Not sent\. Send one call at a time/);
+    running.resolve();
+    for (let i = 0; i < 20; i++) await flush();
+    assert.deepEqual(
+      ran.map(({ x }) => x),
+      [100],
+    );
+    assert.match(JSON.stringify(ws.sent), /"one"/);
+    assert.deepEqual([answers, errors], [[], []]);
+    // It looks at the new picture first. Then the second one goes out.
+    call("three", 900);
+    for (let i = 0; i < 20; i++) await flush();
+    assert.equal(ran.length, 2);
+  }
+});

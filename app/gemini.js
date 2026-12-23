@@ -489,6 +489,21 @@ class Gemini {
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
+    // It can also send the next call while the first one still runs. The result
+    // of the first one brings the new picture.
+    if (turn.pending && this.bind && turn.rounds + calls.length <= 20) {
+      const early = calls.filter(({ id }) => id && !this.seen.has(id));
+      turn.rounds += early.length;
+      for (const { id } of early) this.seen.add(id);
+      const results = early.map(({ id, name }) => ({
+        id,
+        name,
+        response: { output: oneAtATime },
+      }));
+      for (const message of this.wire.results(results, null, true))
+        this.send(message);
+      return;
+    }
     if (turn.pending || turn.rounds + calls.length > 20)
       throw Error("Paused. Ask to continue.");
     const ids = new Set();

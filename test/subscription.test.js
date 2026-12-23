@@ -360,7 +360,7 @@ test("ChatGPT never deduplicates remote URLs or malformed data URLs", async () =
   }
 });
 
-test("ChatGPT drops interrupted control lookups and blocks overlapping tool calls", async () => {
+test("ChatGPT drops interrupted control lookups and sends no overlapping tool calls", async () => {
   for (const postAction of [false, true]) {
     const late = Promise.withResolvers();
     let observations = 0;
@@ -374,7 +374,11 @@ test("ChatGPT drops interrupted control lookups and blocks overlapping tool call
     await tick();
     assert.equal(observations, postAction ? 2 : 1);
     if (postAction) {
-      await assert.rejects(bot.receive({ ...tool, id: 2 }), /overlapping/);
+      await bot.receive({ ...tool, id: 2 });
+      const { id, result } = bot.server.messages.at(-1);
+      assert.deepEqual([id, result.success], [2, false]);
+      assert.match(result.contentItems[0].text, /^Not sent\. /);
+      await assert.rejects(bot.receive({ ...tool, id: 2 }), /Duplicate/);
       assert.deepEqual(events.filter(Array.isArray), [
         tool.params.arguments.steps,
       ]);
@@ -870,7 +874,11 @@ test("a failed correction keeps overlapping ChatGPT actions blocked", async () =
     desktopCall(3, { action: "click", effect: "none", x: 10, y: 10 }),
   );
   await assert.rejects(failed, /Invalid position/);
-  await assert.rejects(overlap, /overlapping/);
+  await overlap;
+  assert.match(
+    bot.server.messages.at(-1).result.contentItems[0].text,
+    /^Not sent\. /,
+  );
   assert.deepEqual(events, ["frame"]);
 });
 test("a corrected text copy leaves earlier steps alone", async () => {
