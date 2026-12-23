@@ -5,6 +5,8 @@
 // wake word makes it strict: only speech that starts with it gets through.
 // Stop words always get through, so Stop always wins.
 
+const { spokenStop } = require("./languages");
+
 const stops =
   /^(?:stop|cancel|never ?mind|wait|hold on|pause|enough|that's enough)\b/i;
 // Words people use to speak to someone nearby, not to a computer.
@@ -22,7 +24,12 @@ const phone =
 // Words that start a request to a computer.
 const asks =
   /^(?:please |now |ok(?:ay)? |so )?(?:open|close|click|press|scroll|type|write|go|show|find|search|look|play|pause|stop|start|send|reply|copy|paste|select|move|drag|save|delete|book|buy|check|read|tell|help|make|put|add|remove|turn|switch|zoom|mute|unmute|minimi[sz]e|maximi[sz]e|fill|sign|log|compare|figure|work|plan|explain|summari[sz]e|draft|translate|point|mark|where|what|which|who|when|why|how|is|are|can|could|would|will|do|does|did|should)\b/i;
-const second = /\b(?:you|your|me|my|mine|i'm|i need|i want|please)\b/i;
+const second =
+  /\b(?:you|your|me|my|mine|i'm|i need|i want|please|aap|tum|mujhe|mera|meri|mere|karo|kijiye|kholo|dikhao|batao)\b/i;
+// The long-talk rule knows only English words, so speech in another script
+// is never dropped for its length.
+const latin = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]+$/u;
+const stopping = (said) => stops.test(said) || spokenStop(said);
 
 function strip(text) {
   return String(text || "")
@@ -46,10 +53,10 @@ function addressed(text, { wake } = {}) {
       // The wake word alone asks for nothing yet.
       return said ? { text: said } : { text: "", ignored: "empty" };
     }
-    if (stops.test(said)) return { text: said };
+    if (stopping(said)) return { text: said };
     return { text: "", ignored: "wake" };
   }
-  if (stops.test(said)) return { text: said };
+  if (stopping(said)) return { text: said };
   const lead = said.match(
     /^(?:(?:hey|hi|ok(?:ay)?|oh)\s+)?([\p{L}']+)\s*,\s*/iu,
   );
@@ -65,7 +72,7 @@ function addressed(text, { wake } = {}) {
   if (narration.test(said) || phone.test(said))
     return { text: "", ignored: "other" };
   const words = said.split(" ").length;
-  if (words >= 20 && !asks.test(said) && !second.test(said))
+  if (words >= 20 && latin.test(said) && !asks.test(said) && !second.test(said))
     return { text: "", ignored: "chatter" };
   return { text: said };
 }

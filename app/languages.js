@@ -88,10 +88,37 @@ function normalize(text) {
   );
 }
 // Match only the whole command. Keep every character inside the words.
+// The whole sentence must be Stop, so a request that only contains the word
+// never stops anything. Hindi, Urdu and Telugu too, in their own script or in
+// English letters, as Whisper writes them. “Band karo” is left out: it also
+// means “close it”.
+const stopWords = new RegExp(
+  "^(?:" +
+    [
+      "stop(?: listening)?",
+      "停止(?:聆[听聽])?",
+      "(?:듣기 )?중지",
+      "रुको",
+      "रुक जाओ",
+      "बस करो",
+      "ruko",
+      "ruk jao",
+      "bas karo",
+      "رکو",
+      "رک جاؤ",
+      "بس کرو",
+      "ఆపు",
+      "ఆపండి",
+      "ఆగు",
+      "ఆగండి",
+      "aapu",
+      "aagu",
+    ].join("|") +
+    ")$",
+  "u",
+);
 function spokenStop(text) {
-  return /^(?:stop(?: listening)?|停止(?:聆[听聽])?|(?:듣기 )?중지)$/u.test(
-    sentence(text.normalize("NFC").toLowerCase()),
-  );
+  return stopWords.test(sentence(text.normalize("NFC").toLowerCase()));
 }
 // Never fuzzy-match a transcript or treat a fragment of a request as an action.
 // Keep the phrasebook limited to scroll and opening two known applications.
