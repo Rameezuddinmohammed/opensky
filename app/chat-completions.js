@@ -1,5 +1,6 @@
 const { conversation } = require("./conversation");
 const { Speech, noTranscript } = require("./speech");
+const { settleEarly, earlyNote } = require("./early");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const {
@@ -77,7 +78,7 @@ class ChatCompletions {
         this.interrupt();
         this.status("Listening…");
       },
-      (audio, pending) => this.ask(null, audio, pending),
+      (audio, pending, early) => this.ask(null, audio, pending, early),
       this.prepare,
       this.rate,
     );
@@ -86,9 +87,10 @@ class ChatCompletions {
     if (this.closed) return;
     this.speech.push(data);
   }
-  async ask(text, audio, pending) {
+  async ask(text, audio, pending, early) {
     if (this.closed) return;
     this.turn?.abort();
+    let note;
     const { label } = this.constructor;
     const endpoint = this.constructor.endpoint ?? this.endpoint;
     const turn = pending?.controller ?? new AbortController();
@@ -101,6 +103,19 @@ class ChatCompletions {
         if (turn.signal.aborted) return;
         if (!text) return noTranscript(this);
         this.partial?.(text);
+        if (early) {
+          // The first step already started while the person was talking.
+          const settled = await settleEarly(
+            early,
+            text,
+            this.shortcuts,
+            this.language,
+          );
+          if (turn.signal.aborted) return;
+          if (settled.stop) return this.done(settled.stop);
+          text = settled.text;
+          note = earlyNote(early, text);
+        }
         const workflow = this.workflow?.(text);
         if (workflow) {
           const result = await workflow;
@@ -139,7 +154,7 @@ class ChatCompletions {
             type: "input_audio",
             input_audio: { format: "wav", data: audio.split(",")[1] },
           }
-        : { type: "text", text };
+        : { type: "text", text: note ?? text };
       const seen = new Set();
       const view = new View(this);
       let box, correctionRound;

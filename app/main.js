@@ -2527,6 +2527,18 @@ function connect() {
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
+    // A first built-in step, such as opening an app, can start while the
+    // person is still talking. Only during plain voice use, never while
+    // reviewing, recording a workflow, checking a result, showing numbers or
+    // sharing one window, and never on top of another action.
+    canActEarly: () =>
+      voice &&
+      !request?.readOnly &&
+      !lesson &&
+      !reviewing() &&
+      !numbers.active &&
+      !windowOnly.active &&
+      executing === undefined,
     act: async (steps, localOnly) => {
       if (!localOnly) return act(steps);
       if (!steps.some(needsReview)) return act(steps, true);

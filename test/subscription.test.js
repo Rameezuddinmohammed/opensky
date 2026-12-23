@@ -991,3 +991,48 @@ test("ChatGPT routes numbered Whisper commands locally", async () => {
   assert.deepEqual(events, ["Local: Show numbers"]);
   assert(!bot.server.messages.some((m) => m.method === "turn/start"));
 });
+
+test("ChatGPT gets only the rest of a request whose first step already ran", async () => {
+  const { earlyPlan } = require("../app/early");
+  const { LocalCommands } = require("../app/commands");
+  const { bot, events } = withWhisper(() => "Open Chrome and search for cats.");
+  const early = {
+    ...earlyPlan("open chrome and search", new LocalCommands()),
+    promise: Promise.resolve(),
+  };
+  await bot.ask(null, "data:audio/wav;base64,AA==", null, early);
+  const turn = bot.server.messages.find((m) => m.method === "turn/start");
+  assert.equal(
+    turn.p.input.at(-1).text,
+    "Already done while I was speaking: open chrome. Now do only this: search for cats",
+  );
+  // Nothing opened Chrome a second time.
+  assert(!events.some((e) => Array.isArray(e)));
+  bot.close();
+});
+
+test("ChatGPT opens an app while the person keeps talking", async () => {
+  const transcripts = [
+    "Open Chrome and",
+    "Open Chrome and scroll",
+    "Open Chrome and scroll",
+    "Open Chrome and scroll down.",
+  ];
+  const { bot, events, push } = withWhisper((n) => transcripts[n - 1]);
+  bot.canActEarly = () => true;
+  await bot.voiceReady();
+  for (const count of [40, 25, 25]) {
+    push(count, true);
+    for (let i = 0; i < 20; i++) await tick();
+  }
+  assert.deepEqual(events, [[{ action: "open", text: "chrome" }]]);
+  push(60);
+  for (let i = 0; i < 20; i++) await tick();
+  assert.deepEqual(events, [
+    [{ action: "open", text: "chrome" }],
+    [{ action: "scroll", dy: 600 }],
+    "Done · scroll down",
+  ]);
+  assert(!bot.server.messages.some((m) => m.method === "turn/start"));
+  bot.close();
+});
