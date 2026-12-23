@@ -20,7 +20,7 @@ const { View, desktopTool } = require("./zoom");
 const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
-const { Speech, noTranscript } = require("./speech");
+const { Speech, noTranscript, holds, heardAside } = require("./speech");
 const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
@@ -229,6 +229,9 @@ class Subscription {
     };
     this.speech = new Speech(
       () => {
+        // Off unless they turn it on: while a request runs, new words wait
+        // to be heard out before anything is cancelled.
+        if (holds(this)) return;
         this.interrupt();
         this.status("Listening…");
       },
@@ -333,6 +336,7 @@ class Subscription {
   }
   async ask(text, audio, pending, early) {
     if (this.closed) return;
+    if (audio && holds(this)) return heardAside(this, audio, pending);
     const g = this.generation;
     let note;
     const turnController =

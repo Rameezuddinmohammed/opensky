@@ -607,6 +607,12 @@ const korean = {
   "Understand spoken corrections": "말로 하는 정정 이해하기",
   "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.":
     "1분 안에 “no, I meant Slack”이나 “actually make it three”라고 말하면 Opensky가 처음부터 다시 하지 않고 방금 요청한 내용을 고칩니다. 지금은 영어만 됩니다.",
+  "{count} waiting": "{count}개 대기 중",
+  "Three requests are already waiting.": "이미 요청 세 개가 대기 중입니다.",
+  "Next: {request}": "다음: {request}",
+  "Keep working when I ask for more": "더 요청해도 하던 일 계속하기",
+  "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.":
+    "Opensky가 작업하는 동안 다음에 하는 말은 작업을 멈추지 않고 최대 세 개까지 차례를 기다립니다. 바로 방향을 바꾸려면 stop, “instead …” 또는 정정하는 말을 하세요. 요청이 실패하거나 확인이 필요하면 대기 중인 요청은 버려집니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1576,6 +1582,12 @@ const simplifiedChinese = {
   "Understand spoken corrections": "理解口头更正",
   "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.":
     "在一分钟内说 “no, I meant Slack” 或 “actually make it three”，Opensky 会修改你刚才的请求，而不是从头开始。目前仅支持英语。",
+  "{count} waiting": "{count} 个在等待",
+  "Three requests are already waiting.": "已有三个请求在等待。",
+  "Next: {request}": "下一个：{request}",
+  "Keep working when I ask for more": "我再提要求时继续当前工作",
+  "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.":
+    "Opensky 正在工作时，你接下来说的话会排队等候，而不会打断它，最多三个请求。要立刻改变方向，请说 stop、“instead …” 或更正。如果某个请求失败或需要你处理，排队中的请求会被丢弃。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2588,6 +2600,12 @@ const traditionalChinese = {
   "Understand spoken corrections": "理解口頭更正",
   "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.":
     "在一分鐘內說 “no, I meant Slack” 或 “actually make it three”，Opensky 會修改你剛才的請求，而不是從頭開始。目前僅支援英語。",
+  "{count} waiting": "{count} 個在等待",
+  "Three requests are already waiting.": "已有三個請求在等待。",
+  "Next: {request}": "下一個：{request}",
+  "Keep working when I ask for more": "我再提出要求時繼續目前的工作",
+  "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.":
+    "Opensky 正在工作時，你接下來說的話會排隊等候，而不會打斷它，最多三個請求。要立刻改變方向，請說 stop、“instead …” 或更正。如果某個請求失敗或需要你處理，排隊中的請求會被捨棄。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

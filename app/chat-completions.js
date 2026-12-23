@@ -1,5 +1,5 @@
 const { conversation } = require("./conversation");
-const { Speech, noTranscript } = require("./speech");
+const { Speech, noTranscript, holds, heardAside } = require("./speech");
 const { settleEarly, earlyNote } = require("./early");
 const { difficulty } = require("./effort");
 const { laterInstructions } = require("./later");
@@ -77,6 +77,9 @@ class ChatCompletions {
     this.rate = this.constructor.rate;
     this.speech = new Speech(
       () => {
+        // Off unless they turn it on: while a request runs, new words wait
+        // to be heard out before anything is cancelled.
+        if (holds(this)) return;
         this.interrupt();
         this.status("Listening…");
       },
@@ -91,6 +94,7 @@ class ChatCompletions {
   }
   async ask(text, audio, pending, early) {
     if (this.closed) return;
+    if (audio && holds(this)) return heardAside(this, audio, pending);
     this.turn?.abort();
     let note;
     const { label } = this.constructor;

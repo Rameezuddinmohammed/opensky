@@ -8,6 +8,8 @@ const wave = new Wave($("wave"));
 // Lines of an answer being read aloud, and whether the microphone is muted.
 let speaking = 0;
 let muted = false;
+// Requests waiting their turn.
+let queuedCount = 0;
 closeReply.append(draw("close"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
@@ -126,6 +128,9 @@ function refresh() {
   panel.classList.toggle("muted", liveBar && muted);
   $("wave").hidden = !showWave;
   $("mute").hidden = !liveBar;
+  $("next").hidden = !queuedCount;
+  $("next").textContent = "+" + queuedCount;
+  $("next").title = tr("{count} waiting", { count: queuedCount });
   $("mute").replaceChildren(draw(muted ? "micOff" : "mic"));
   $("mute").title = tr(muted ? "Unmute microphone" : "Mute microphone");
   $("mute").setAttribute("aria-label", $("mute").title);
@@ -893,6 +898,15 @@ sky.on("ui", async (name, data) => {
       mode = "working";
       said = tr("Answering");
       showReply(data);
+      break;
+    }
+    case "queued": {
+      const list = Array.isArray(data?.list) ? data.list : [];
+      if (data?.full) announce(tr("Three requests are already waiting."));
+      else if (list.length > queuedCount)
+        announce(tr("Next: {request}", { request: String(list.at(-1)) }));
+      queuedCount = list.length;
+      refresh();
       break;
     }
     case "partial":
