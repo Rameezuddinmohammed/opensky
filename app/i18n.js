@@ -529,6 +529,33 @@ const korean = {
     "저에게 말할 때는 “{word}”로 시작하세요.",
   "That didn’t sound like it was for me, so nothing ran.":
     "저에게 하는 말 같지 않아서 아무것도 실행하지 않았어요.",
+  "Sounds won’t wake Opensky now.": "이제 소리로 Opensky가 깨어나지 않습니다.",
+  "Wake with a snap?": "손가락 튕기기로 깨울까요?",
+  "Wake with a whistle?": "휘파람으로 깨울까요?",
+  "The same sound will open Opensky and listen, or close it and stop what it’s doing. The microphone stays open on this computer while it waits, and nothing leaves it until you make the sound.":
+    "같은 소리로 Opensky를 열어 듣게 하거나, 닫고 하던 일을 멈춥니다. 기다리는 동안 이 컴퓨터에서 마이크가 켜져 있으며, 그 소리를 내기 전까지는 아무것도 컴퓨터 밖으로 나가지 않습니다.",
+  "Didn’t hear three tries. Try again.":
+    "세 번의 시도를 듣지 못했습니다. 다시 해 보세요.",
+  "Snap to wake or close Opensky.":
+    "손가락을 튕겨 Opensky를 깨우거나 닫으세요.",
+  "Whistle to wake or close Opensky.":
+    "휘파람을 불어 Opensky를 깨우거나 닫으세요.",
+  "Finger snap": "손가락 튕기기",
+  Whistle: "휘파람",
+  "My own sound": "내 소리",
+  "Teach it first": "먼저 알려 주세요",
+  "Learned. Make the sound to wake or close Opensky.":
+    "익혔습니다. 그 소리를 내서 Opensky를 깨우거나 닫으세요.",
+  "Make your sound now: {heard} of {of}":
+    "지금 소리를 내세요: {of}번 중 {heard}번",
+  "Teach it again": "다시 알려 주기",
+  "Teach my sound": "내 소리 알려 주기",
+  "Wake and close with a sound": "소리로 깨우고 닫기",
+  "The same sound opens Opensky and listens, or closes it and stops what it’s doing. While this is on, the microphone stays open on {here}. Nothing you say or play leaves it until you make the sound.":
+    "같은 소리로 Opensky를 열어 듣게 하거나, 닫고 하던 일을 멈춥니다. 이 기능이 켜져 있는 동안 {here}에서 마이크가 켜져 있습니다. 그 소리를 내기 전까지는 말하거나 재생하는 어떤 것도 밖으로 나가지 않습니다.",
+  "Teach your sound first.": "먼저 소리를 알려 주세요.",
+  "The tries didn’t sound alike. Try again.":
+    "시도한 소리가 서로 달랐습니다. 다시 해 보세요.",
   "That wasn’t clear enough to act on, so nothing ran.":
     "분명하게 들리지 않아 아무것도 실행하지 않았습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
@@ -1427,6 +1454,30 @@ const simplifiedChinese = {
   "Start with “{word}” when it’s for me.": "对我说话时，请以“{word}”开头。",
   "That didn’t sound like it was for me, so nothing ran.":
     "这听起来不像是对我说的，所以什么也没做。",
+  "Sounds won’t wake Opensky now.": "现在声音不会再唤醒 Opensky。",
+  "Wake with a snap?": "用打响指唤醒？",
+  "Wake with a whistle?": "用口哨唤醒？",
+  "The same sound will open Opensky and listen, or close it and stop what it’s doing. The microphone stays open on this computer while it waits, and nothing leaves it until you make the sound.":
+    "同一个声音会打开 Opensky 并开始聆听，或关闭它并停止正在做的事。等待期间，这台电脑上的麦克风保持开启，在你发出这个声音之前，任何内容都不会离开这台电脑。",
+  "Didn’t hear three tries. Try again.": "没有听到三次尝试。请再试一次。",
+  "Snap to wake or close Opensky.": "打响指即可唤醒或关闭 Opensky。",
+  "Whistle to wake or close Opensky.": "吹口哨即可唤醒或关闭 Opensky。",
+  "Finger snap": "打响指",
+  Whistle: "口哨",
+  "My own sound": "我自己的声音",
+  "Teach it first": "请先教会它",
+  "Learned. Make the sound to wake or close Opensky.":
+    "已学会。发出这个声音即可唤醒或关闭 Opensky。",
+  "Make your sound now: {heard} of {of}":
+    "现在发出你的声音：第 {heard} 次，共 {of} 次",
+  "Teach it again": "重新教",
+  "Teach my sound": "教它我的声音",
+  "Wake and close with a sound": "用声音唤醒和关闭",
+  "The same sound opens Opensky and listens, or closes it and stops what it’s doing. While this is on, the microphone stays open on {here}. Nothing you say or play leaves it until you make the sound.":
+    "同一个声音会打开 Opensky 并开始聆听，或关闭它并停止正在做的事。开启后，{here}上的麦克风会保持开启。在你发出这个声音之前，你说的话或播放的内容都不会离开这里。",
+  "Teach your sound first.": "请先教会它你的声音。",
+  "The tries didn’t sound alike. Try again.":
+    "几次尝试听起来不一样。请再试一次。",
   "That wasn’t clear enough to act on, so nothing ran.":
     "听得不够清楚，所以没有执行任何操作。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
@@ -2368,6 +2419,30 @@ const traditionalChinese = {
   "Start with “{word}” when it’s for me.": "對我說話時，請以「{word}」開頭。",
   "That didn’t sound like it was for me, so nothing ran.":
     "這聽起來不像是對我說的，所以什麼也沒做。",
+  "Sounds won’t wake Opensky now.": "現在聲音不會再喚醒 Opensky。",
+  "Wake with a snap?": "用打響指喚醒？",
+  "Wake with a whistle?": "用口哨喚醒？",
+  "The same sound will open Opensky and listen, or close it and stop what it’s doing. The microphone stays open on this computer while it waits, and nothing leaves it until you make the sound.":
+    "同一個聲音會開啟 Opensky 並開始聆聽，或關閉它並停止正在做的事。等待期間，這台電腦上的麥克風保持開啟，在你發出這個聲音之前，任何內容都不會離開這台電腦。",
+  "Didn’t hear three tries. Try again.": "沒有聽到三次嘗試。請再試一次。",
+  "Snap to wake or close Opensky.": "打響指即可喚醒或關閉 Opensky。",
+  "Whistle to wake or close Opensky.": "吹口哨即可喚醒或關閉 Opensky。",
+  "Finger snap": "打響指",
+  Whistle: "口哨",
+  "My own sound": "我自己的聲音",
+  "Teach it first": "請先教會它",
+  "Learned. Make the sound to wake or close Opensky.":
+    "已學會。發出這個聲音即可喚醒或關閉 Opensky。",
+  "Make your sound now: {heard} of {of}":
+    "現在發出你的聲音：第 {heard} 次，共 {of} 次",
+  "Teach it again": "重新教",
+  "Teach my sound": "教它我的聲音",
+  "Wake and close with a sound": "用聲音喚醒和關閉",
+  "The same sound opens Opensky and listens, or closes it and stops what it’s doing. While this is on, the microphone stays open on {here}. Nothing you say or play leaves it until you make the sound.":
+    "同一個聲音會開啟 Opensky 並開始聆聽，或關閉它並停止正在做的事。開啟後，{here}上的麥克風會保持開啟。在你發出這個聲音之前，你說的話或播放的內容都不會離開這裡。",
+  "Teach your sound first.": "請先教會它你的聲音。",
+  "The tries didn’t sound alike. Try again.":
+    "幾次嘗試聽起來不一樣。請再試一次。",
   "That wasn’t clear enough to act on, so nothing ran.":
     "聽得不夠清楚，所以沒有執行任何操作。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",

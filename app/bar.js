@@ -354,12 +354,75 @@ function reset() {
   voice = audioReady = busy = waiting = false;
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
+  standby();
+}
+// Wake with a sound: while no request is listening, the microphone stays
+// open for the chosen snap or whistle. Its blocks go only to Opensky's own
+// main process on this computer, which checks them and keeps nothing.
+let standbyStream = null;
+let standbyContext = null;
+let standbyStarting = false;
+// Teaching a sound listens the same way, even before the setting is on.
+let teaching = false;
+let teachState = null;
+const standbyWanted = () =>
+  !!(prefs && (prefs.standby || teaching) && !voice && !prefs.wayland);
+async function standby() {
+  if (!standbyWanted()) return stopStandby();
+  if (standbyStream || standbyStarting) return;
+  if (!["ready", "test"].includes(prefs.permissions?.mic)) return;
+  standbyStarting = true;
+  let mic, context;
+  try {
+    // Noise suppression would remove the very sounds this listens for.
+    // Echo cancellation still takes out what this computer plays.
+    mic = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+    if (!standbyWanted()) throw Error("Not wanted");
+    context = new AudioContext({ sampleRate: 16000 });
+    await context.audioWorklet.addModule("audio.js");
+    if (!standbyWanted()) throw Error("Not wanted");
+    const node = new AudioWorkletNode(context, "pcm");
+    node.port.onmessage = ({ data }) => {
+      if (standbyStream === mic && !voice) sky.send("standby-audio", data);
+    };
+    context
+      .createMediaStreamSource(mic)
+      .connect(node)
+      .connect(context.destination);
+    mic.getAudioTracks()[0].onended = stopStandby;
+    [standbyStream, standbyContext] = [mic, context];
+    await context.resume();
+  } catch {
+    if (standbyStream !== mic) {
+      context?.close();
+      mic?.getTracks().forEach((t) => t.stop());
+    } else stopStandby();
+  } finally {
+    standbyStarting = false;
+  }
+  // Something changed while it was starting.
+  if (standbyWanted() !== !!standbyStream) standby();
+}
+function stopStandby() {
+  standbyContext?.close();
+  standbyContext = null;
+  standbyStream?.getTracks().forEach((t) => t.stop());
+  standbyStream = null;
 }
 async function startVoice(automatic, trialId) {
   const v = version;
   const session = await sky.invoke("voice", automatic, trialId);
   if (v !== version || !session) return;
   voice = true;
+  // A request has its own microphone. Listening for a sound waits.
+  stopStandby();
   show("listening");
   const mic = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -668,6 +731,12 @@ function record(seconds) {
 }
 sky.on("ui", async (name, data) => {
   switch (name) {
+    case "teach":
+      teachState = data;
+      teaching = !!data && !data.done && !data.error;
+      standby();
+      if (page === "voice") applyPrefs(prefs);
+      break;
     case "prefs":
       applyPrefs(data);
       break;

@@ -103,6 +103,12 @@ const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive, strongerModel } = require("./ai");
 const { Budget } = require("./effort");
 const { addressed } = require("./addressed");
+const {
+  SoundWake,
+  SoundTeacher,
+  cleanTemplate,
+  soundCommand,
+} = require("./sound-wake");
 // Extra thinking across all requests, at most this many an hour.
 const thinking = new Budget({ perHour: 10 });
 const { Hotkey, labels } = require("./hotkey");
@@ -726,6 +732,12 @@ function change(name, value) {
     return settings();
   }
   const next = setOption(config, name, value);
+  if (
+    name === "soundWake" &&
+    value === "mine" &&
+    !cleanTemplate(config.soundTemplate)
+  )
+    throw Error("Teach your sound first.");
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
   write(next);
@@ -751,6 +763,7 @@ function change(name, value) {
     ].includes(name)
   )
     stop();
+  if (name === "soundWake") standbyEar = null;
   refreshSettings();
   return settings();
 }
@@ -791,6 +804,10 @@ function settings() {
     thinkHarder: config.thinkHarder === true,
     forMe: config.forMe === true,
     wakeWord: config.wakeWord || "",
+    soundWake: config.soundWake || "",
+    soundTaught: !!cleanTemplate(config.soundTemplate),
+    // Whether the bar keeps the microphone open for that sound.
+    standby: !!soundChosen(),
     claudeCode: config.claudeCode === true,
     claudeCodeCommand: claudeCodeCommand(),
     // Live services hear everything and decide for themselves.
@@ -1500,6 +1517,114 @@ function cancel({ keepWarm = true } = {}) {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
+// Wake and close with a sound. While nothing is listening, the bar sends its
+// microphone here only when this is on. Nothing is kept: a taught sound is a
+// few numbers.
+let standbyEar = null;
+let voiceEar = null;
+let teacher = null;
+let teachTimer;
+let offeredSound = null;
+const soundOffer = "\u0000sound";
+function soundChosen() {
+  if (waylandOnly || config.voice === false || !config.onboarded) return null;
+  const sound = config.soundWake;
+  if (sound === "snap" || sound === "whistle") return { sound };
+  const template = cleanTemplate(config.soundTemplate);
+  return sound === "mine" && template ? { sound, template } : null;
+}
+function earFor(rate) {
+  const chosen = soundChosen();
+  // A new ear waits a second, so the end of the sound that just woke or
+  // closed Opensky can't count twice.
+  // A snap that starts as a key or mouse button goes down was that key.
+  const pressedAgo = driver.pressedAgo
+    ? () => {
+        try {
+          return driver.pressedAgo();
+        } catch {
+          return null;
+        }
+      }
+    : undefined;
+  return chosen
+    ? new SoundWake({ rate, ...chosen, wait: 1000, pressedAgo })
+    : null;
+}
+ipcMain.on("standby-audio", (event, bytes) => {
+  if (event.sender !== bar?.webContents || voice || setup?.trial) return;
+  if (teacher) return teachAudio(bytes);
+  if (!soundChosen()) return void (standbyEar = null);
+  standbyEar ??= earFor(16000);
+  if (standbyEar?.push(bytes)) heardSound();
+});
+function heardSound() {
+  standbyEar = null;
+  if (lesson || setup?.active || !bar || bar.isDestroyed()) return;
+  if (bar.isVisible() && !visibility?.parked) return closeBySound();
+  // Waking listens at once, as the shortcut does.
+  show({ listen: false }).then(() => {
+    if (!busy && !voice) ui("listen");
+  });
+}
+function closeBySound() {
+  stop();
+  if (bar && !bar.isDestroyed()) bar.hide();
+}
+// “Wake when I snap” by voice or typed: turning it on keeps the microphone
+// open, so it asks first. Turning it off needs no question.
+function soundAsk(sound) {
+  if (sound === "off") {
+    change("soundWake", "");
+    return tr("Sounds won’t wake Opensky now.");
+  }
+  offeredSound = sound;
+  return soundOffer;
+}
+function soundNotice() {
+  const snap = offeredSound === "snap";
+  return {
+    title: tr(snap ? "Wake with a snap?" : "Wake with a whistle?"),
+    text: tr(
+      "The same sound will open Opensky and listen, or close it and stop what it’s doing. The microphone stays open on this computer while it waits, and nothing leaves it until you make the sound.",
+    ),
+    left: { label: tr("Not now"), act: "dismiss" },
+    right: { label: tr("Turn on"), act: "sound:on" },
+  };
+}
+// Learn someone's own sound from three tries, within 20 seconds.
+handle("teachSound", () => {
+  if (waylandOnly || config.voice === false)
+    throw Error("Turn on Voice first.");
+  if (voice) stop();
+  clearTimeout(teachTimer);
+  teacher = new SoundTeacher({ rate: 16000 });
+  ui("teach", { heard: 0, of: teacher.tries });
+  teachTimer = setTimeout(() => {
+    if (!teacher) return;
+    teacher = null;
+    ui("teach", { error: tr("Didn’t hear three tries. Try again.") });
+  }, 20000);
+  return settings();
+});
+function teachAudio(bytes) {
+  const progress = teacher.push(bytes);
+  if (!progress) return;
+  if (!teacher.done) return ui("teach", progress);
+  const taught = teacher;
+  teacher = null;
+  clearTimeout(teachTimer);
+  try {
+    const template = cleanTemplate(taught.result());
+    if (!template) throw Error("The tries didn’t sound alike. Try again.");
+    write({ ...config, soundTemplate: template, soundWake: "mine" });
+    standbyEar = null;
+    refreshSettings();
+    ui("teach", { done: true });
+  } catch (error) {
+    ui("teach", { error: tr(error.message) });
+  }
+}
 function stop(message = "") {
   const blocked = message && guard.blocked && guard.reason;
   // Claude Code waits for the person before it may go on.
@@ -1521,6 +1646,7 @@ function stop(message = "") {
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
   voice = busy = holding = false;
+  voiceEar = null;
   holdToTalk.cancel();
   visibility?.cancelFocus?.();
   visibility?.restore(false);
@@ -2703,6 +2829,7 @@ function clientCallbacks(mode) {
     local: (text) =>
       Boolean(
         spokenStop(text) ||
+        soundCommand(text) ||
         learningCommand(text) ||
         desktopCommand(text) ||
         browserCommand(text) ||
@@ -2729,6 +2856,11 @@ function clientCallbacks(mode) {
         return tr("Stopped");
       }
       if (request?.readOnly) return undefined;
+      const sound = soundCommand(text);
+      if (sound) {
+        request = undefined;
+        return Promise.resolve(soundAsk(sound));
+      }
       if (learningCommand(text)) {
         request = null;
         return tr("Type workflow learning commands in the bar.");
@@ -2793,14 +2925,16 @@ function clientCallbacks(mode) {
     },
     // After doing something, a few words are enough. An answer stays open.
     done: (message) =>
-      message.startsWith("Paused · ")
-        ? stop(message)
-        : finish(
-            tr(message),
-            acted && message.length <= 48 && !/[\n?]/.test(message)
-              ? "done"
-              : "reply",
-          ),
+      message === soundOffer
+        ? finish(soundNotice(), "notice")
+        : message.startsWith("Paused · ")
+          ? stop(message)
+          : finish(
+              tr(message),
+              acted && message.length <= 48 && !/[\n?]/.test(message)
+                ? "done"
+                : "reply",
+            ),
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     // Speech that didn't sound like it was for Opensky. Nothing ran.
     ignored: (why) =>
@@ -2920,6 +3054,8 @@ ipcMain.on("hide", () => {
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
+  // The chosen sound closes Opensky, even while a request is open.
+  if (voiceEar?.push(bytes)) return closeBySound();
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else live?.audio(bytes);
@@ -3025,6 +3161,7 @@ async function startListening(requested, automatic) {
     return;
   }
   voice = true;
+  voiceEar = earFor(client.rate || 24000);
   ui("busy", false);
   presence?.setToolTip(listeningTip());
   watchEscape();
@@ -3417,6 +3554,20 @@ ipcMain.on("next", (event, act, updateRequest) => {
   }
   if (act.startsWith("setup:")) return setup.open(act.slice(6));
   if (act === "listen") return ui("listen");
+  if (act === "sound:on") {
+    const sound = offeredSound;
+    offeredSound = null;
+    if (!sound) return;
+    change("soundWake", sound);
+    return end(
+      "done",
+      tr(
+        sound === "snap"
+          ? "Snap to wake or close Opensky."
+          : "Whistle to wake or close Opensky.",
+      ),
+    );
+  }
   if (act !== "retry" && act !== "carry") return;
   // A stale retry for a local lesson must not reopen the microphone.
   if (lesson || request === null) return;
@@ -3453,6 +3604,14 @@ ipcMain.on("next", (event, act, updateRequest) => {
   );
 });
 async function run(input, command) {
+  const sound = command === undefined && soundCommand(input);
+  if (sound) {
+    request = undefined;
+    const answer = soundAsk(sound);
+    return answer === soundOffer
+      ? end("notice", soundNotice())
+      : end("done", answer);
+  }
   if (desktopCommand(input))
     return end("note", tr("Type computer commands in the bar."));
   if (windowOnly.active && !windowOnly.pin) {

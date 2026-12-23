@@ -70,6 +70,8 @@ With the voice heard on this computer, each case also counts what Ask ChatGPT be
 
 The summary's `forMe` part runs Only act on speech meant for me over the 36 made-up transcripts in [the fixture](../test/fixtures/addressed.json), 16 of them meant for someone else. It counts false starts (speech for someone else that would run) and missed requests (requests that would be dropped), with the check off, on, and on with a wake word. The rules were written against these same transcripts, so a clean score here only shows they agree with them. Real speech, other accents and Whisper's own mistakes still need to be tried.
 
+The `soundWake` part plays made-up finger snaps, whistles, claps and noise (typing, one key, a knock, a door slam, talking, music, hiss, an appliance beep, a glass clink, singing) through [Wake and close with a sound](../app/sound-wake.js). For the snap, the whistle and a clap taught in three tries it counts missed sounds and false wakes, next to the simple way of waking on any sudden 20 dB jump. It also gives the time to check one 20 ms block on this machine. The sounds are [synthesised](../test/sound-samples.js), not recorded, so they show the rules work as intended, not how often a real snap is heard in a real room.
+
 ## Recovering from a model's mistake
 
 ```sh
