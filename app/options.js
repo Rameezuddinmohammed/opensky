@@ -21,6 +21,8 @@ const options = {
   liveVoice: flag,
   computerSound: flag,
   forMe: flag,
+  runCommands: flag,
+  resumeWork: flag,
   wakeWord: (value) =>
     typeof value === "string" &&
     value.length <= 24 &&

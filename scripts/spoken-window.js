@@ -39,6 +39,8 @@ fs.writeFileSync(
     autoListen: false,
     reviewMode: "never",
     automaticUpdates: false,
+    // Commands still ask every time. The person clicks Allow below.
+    runCommands: true,
   }),
 );
 
@@ -67,6 +69,9 @@ let thinks = 900;
 // What goes wrong with the AI: a rejected key, no network, or nothing.
 let trouble;
 let cancelled = 0;
+// What Opensky sent back for the AI's last step, and what it was told.
+let lastResult = "";
+let instructions = "";
 globalThis.fetch = async (address, options) => {
   const url = String(address);
   if (url.endsWith("/health")) return Response.json({ status: "ok" });
@@ -107,7 +112,10 @@ globalThis.fetch = async (address, options) => {
       { once: true },
     );
   });
-  const { content } = JSON.parse(options.body).messages.at(-1);
+  const sent = JSON.parse(options.body).messages;
+  lastResult = sent.findLast?.((m) => m.role === "tool")?.content ?? "";
+  instructions = JSON.stringify(sent[0]?.content ?? "");
+  const { content } = sent.at(-1);
   const done = content.some?.(({ text }) => text?.startsWith("Updated"));
   const picture = content.find?.(({ image_url }) => image_url)?.image_url.url;
   const { width, height } = nativeImage.createFromDataURL(picture).getSize();
@@ -176,10 +184,12 @@ async function verify() {
   );
   const run = (code) => bar.webContents.executeJavaScript(code, true);
   const ended = [];
+  const statuses = [];
   const send = bar.webContents.send.bind(bar.webContents);
   bar.webContents.send = (channel, name, data) => {
     if (["end", "status", "listening"].includes(name))
       log("bar", name, JSON.stringify(data) ?? "");
+    if (name === "status") statuses.push(String(data));
     if (name === "end") ended.push(data);
     return send(channel, name, data);
   };
@@ -616,8 +626,113 @@ async function verify() {
     await until(() => cancelled > before, "the request cancelled", 3000);
     thinks = 900;
     await wait(300);
+    // The click on Stop also lands on the bar, which can end the request as
+    // “You took over” before Stop arrives. Either way it ended; only the new
+    // request's ending counts here.
+    ended.length = 0;
     await type("Fill in the greeting");
   });
+  // A plan shows on the bar while its steps run.
+  steps = [
+    {
+      action: "plan",
+      text: "Find the greeting box\nType the greeting",
+      effect: "none",
+    },
+    { action: "type", text: words, effect: "none" },
+  ];
+  await scenario("a plan shows on the bar", {}, async () => {
+    statuses.length = 0;
+    await listen();
+    await speak();
+    await until(
+      () => statuses.some((line) => line.startsWith("Step 1 of 2")),
+      "the plan on the bar",
+    );
+  });
+  // A guide is read without touching the screen.
+  steps = [{ action: "guide", text: "word", effect: "none" }];
+  await scenario(
+    "the AI reads a guide",
+    { ends: "reply", text: "" },
+    async () => {
+      await listen();
+      await speak();
+      await until(() => ended.length, "an end", 15000);
+      assert.match(lastResult, /^Guide “word”, from Opensky/);
+      assert.match(instructions, /run step/);
+    },
+  );
+  // A command waits for a real click on Allow, then its output goes back.
+  const command = windows
+    ? "Write-Output ('opensky' + '-ran')"
+    : "printf 'opensky-%s\\n' ran";
+  const review = () =>
+    until(
+      () =>
+        BrowserWindow.getAllWindows().find(
+          (win) =>
+            win.webContents.getURL().endsWith("/review.html") &&
+            win.isVisible(),
+        ),
+      "the question",
+    );
+  const press = async (panel, id) => {
+    const at = await until(
+      () =>
+        panel.webContents.executeJavaScript(
+          `(() => {
+            const b = document.getElementById("${id}");
+            const r = b.getBoundingClientRect();
+            return !b.disabled && r.width && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          })()`,
+        ),
+      id,
+    );
+    await wait(500);
+    const { x, y } = panel.getBounds();
+    await person.click({ x: Math.round(x + at.x), y: Math.round(y + at.y) });
+  };
+  steps = [{ action: "run", text: command, effect: "run" }];
+  await scenario(
+    "a command runs after a click on Allow",
+    { ends: "reply", text: "" },
+    async () => {
+      lastResult = "";
+      await listen();
+      await speak();
+      const panel = await review();
+      assert.equal(
+        await panel.webContents.executeJavaScript(
+          'document.getElementById("title").textContent',
+        ),
+        "Run this command?",
+      );
+      assert(
+        (
+          await panel.webContents.executeJavaScript(
+            'document.getElementById("details").textContent',
+          )
+        ).startsWith(command),
+      );
+      await press(panel, "allow");
+      await until(() => ended.length, "an end", 15000);
+      assert.match(lastResult, /^Exit code 0\.[\s\S]*opensky-ran/);
+    },
+  );
+  await scenario(
+    "a command doesn't run when they say no",
+    { ends: "notice", text: "" },
+    async () => {
+      lastResult = "";
+      await listen();
+      await speak();
+      await press(await review(), "cancel");
+      await until(() => ended.length, "an end", 15000);
+      assert.doesNotMatch(lastResult, /opensky-ran/);
+    },
+  );
+  steps = undefined;
   tell("quit");
   await wait(200);
   assert.deepEqual(failures, []);

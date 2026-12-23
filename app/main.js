@@ -127,6 +127,12 @@ const { Budget, difficulty } = require("./effort");
 const { addressed, kind } = require("./addressed");
 const { laterAsk, Later } = require("./later");
 const { memoryCommand, addNote, forgetNote } = require("./memory");
+const { planLine } = require("./agent-steps");
+const { Guides } = require("./guides");
+const { runCommand, commandResult, shellFor } = require("./run-command");
+const { Unfinished, carryOnRequest } = require("./resume");
+const { pointsAt, spot, under, cursorNote } = require("./cursor-note");
+const { controlMap } = require("./controls/map");
 const { Sentences, echo, talkOver } = require("./talk-back");
 const { Corrections, isCorrection } = require("./repair");
 const { Queue, decide } = require("./queue");
@@ -405,6 +411,22 @@ function rememberRequest(text) {
     text,
     number: numberCommand(text, numbers.active, config.language),
   };
+  currentPlan = null;
+  keepUnfinished(text);
+}
+// The plan the AI showed for the request on screen, if any.
+let currentPlan = null;
+// Off unless they turn it on: the request is kept on this computer until it
+// ends, so Opensky can offer to carry on after a restart.
+let leftOver;
+const unfinishedFile = () =>
+  (leftOver ??= new Unfinished(app.getPath("userData")));
+function keepUnfinished(text, plan) {
+  if (config.resumeWork !== true) return;
+  unfinishedFile().save(text, plan);
+}
+function doneWithRequest() {
+  if (config.resumeWork === true || leftOver) unfinishedFile().clear();
 }
 const paused = (message) => ({
   title: tr("Paused"),
@@ -838,6 +860,7 @@ function tellNews() {
   if (waylandOnly || !config.onboarded || setup?.active) return;
   // They’ve read enough when setup closes. It waits for the next time.
   if (quietOpen) return void (quietOpen = false);
+  if (resumeOffer()) return;
   if (config.asksLess === false)
     return ui("offer", {
       title: tr("Opensky asks less now"),
@@ -932,6 +955,8 @@ function change(name, value) {
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
   if (name === "claudeCode") claudeBridge(value);
+  // Turning it off forgets what was kept.
+  if (name === "resumeWork" && !value) unfinishedFile().clear();
   // These shape a session, so the next request starts a new one.
   if (
     [
@@ -950,6 +975,7 @@ function change(name, value) {
       "forMe",
       "wakeWord",
       "liveVoice",
+      "runCommands",
       "computerSound",
     ].includes(name)
   )
@@ -1001,6 +1027,10 @@ function settings() {
     queue: config.queue === true,
     liveVoice: config.liveVoice === true,
     computerSound: config.computerSound === true,
+    runCommands: config.runCommands === true,
+    resumeWork: config.resumeWork === true,
+    shell: shellFor().name,
+    guidesFolder: path.join(app.getPath("userData"), "guides"),
     // Only where Chromium can leave Opensky’s own voice out.
     canHearComputer: windows || mac,
     liveVoiceMinutes: voiceMeter().minutes(),
@@ -2008,6 +2038,8 @@ async function followedStep(action, { hand, atApp }) {
 function cancel({ keepWarm = true } = {}) {
   clearThinkingBar();
   browser.cancel();
+  for (const running of commandRuns) running.abort();
+  commandRuns.clear();
   // Words can interrupt before we know the whole command.
   guard.reset(numbers.active, { keepWarm });
   disarm();
@@ -2203,6 +2235,8 @@ ipcMain.on("speaking", (event, on) => {
 function userStop(message) {
   laterJobs.cancel();
   dropWaiting();
+  // They stopped it, so there's nothing to carry on after a restart.
+  doneWithRequest();
   stop(message);
 }
 // “Take your time”, “get back to me”, or a hard question when they chose
@@ -2346,6 +2380,11 @@ function finish(message, kind = "done") {
   placed = undefined;
   busy = false;
   if (holding === "interrupted") holding = "clicked";
+  // Finished work leaves nothing to carry on after a restart.
+  if (["done", "reply"].includes(kind)) {
+    doneWithRequest();
+    currentPlan = null;
+  }
   end(kind, message);
   ui("busy", false);
   // Requests made meanwhile run one after another, but never on top of a
@@ -2728,7 +2767,8 @@ const steps = {
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
-  if (Object.hasOwn(steps, text)) return status(tr(steps[text]));
+  if (Object.hasOwn(steps, text))
+    return status(planLine(currentPlan, tr) || tr(steps[text]));
   ui("answering", text);
   sayAloud(text);
 }
@@ -3633,6 +3673,133 @@ async function agentCall(method, params, connection) {
     throw error;
   }
 }
+// Know-how for apps, from Opensky and from their own guides folder.
+let guideBook;
+const guides = () => (guideBook ??= new Guides({ personal: guidesFolder() }));
+// Made once, so they can find where their own guides go.
+function guidesFolder() {
+  const folder = path.join(app.getPath("userData"), "guides");
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {}
+  return folder;
+}
+// A plan the AI shows, a guide it reads and, when they turn it on, a command
+// it asks to run. Claude Code and Antigravity have commands of their own.
+function agentSteps(mode) {
+  const outside = mode === "claudecode" || mode === "antigravity";
+  return {
+    plan: (items) => {
+      currentPlan = items;
+      if (request?.text) keepUnfinished(request.text, items);
+      const line = planLine(items, tr);
+      if (line) status(line);
+    },
+    guides: () => guides().list(),
+    guide: (name) => guides().read(name),
+    ...(config.runCommands === true &&
+      !outside && {
+        shell: shellFor().name,
+        run: (command) => askToRun(command),
+      }),
+  };
+}
+// Commands that are waiting for an answer or running. Stop ends them.
+const commandRuns = new Set();
+// Each command is shown exactly, and only a click on Allow or its shortcut
+// runs it. Voice can't approve it, and nothing on screen can.
+async function askToRun(command) {
+  const token = epoch;
+  const controller = new AbortController();
+  commandRuns.add(controller);
+  const { signal } = controller;
+  try {
+    const shell = shellFor();
+    const globalKeys = driver.approvalKeys
+      ? await driver.approvalKeys(signal).catch(() => false)
+      : !driver.gnome;
+    if (token !== epoch || signal.aborted) throw Error("Cancelled");
+    const allowed = await approve(
+      {
+        step: { action: "command", text: command },
+        item: null,
+        app: { name: shell.name },
+        kind: "run",
+        words: command,
+        hand: true,
+        signal,
+        frame: null,
+      },
+      tr,
+      {
+        locale,
+        display: shared(),
+        anchor: layout.anchor(),
+        globalKeys,
+        onStop: () => stop(),
+        onVisible: (visible) => {
+          twoWay?.pause(visible);
+          ui("review", visible);
+          visibility.review(visible);
+        },
+      },
+    );
+    if (token !== epoch || signal.aborted) throw Error("Cancelled");
+    if (allowed !== true) throw Error("Paused · The command didn’t run.");
+    status(tr("Running a command…"));
+    const result = await runCommand(command, { signal });
+    if (token !== epoch || signal.aborted) throw Error("Cancelled");
+    return commandResult(result);
+  } finally {
+    commandRuns.delete(controller);
+  }
+}
+// Where their own pointer is on the picture. On Linux, Opensky moves the only
+// pointer there is, so only the first look of a request counts there.
+async function pointerFor(first) {
+  if (windowOnly.active || compositor || (!ownPointer && !first)) return "";
+  let display;
+  try {
+    display = shared();
+  } catch {
+    return "";
+  }
+  const at = spot(screen.getCursorScreenPoint(), display.bounds);
+  if (!at) return "";
+  let item = null;
+  // The name under it, once a request, when the words point at something.
+  if (first && pointsAt(request?.text)) {
+    try {
+      const bounds = guard.bounds();
+      const p = windows ? driver.cursorPixels() : screen.getCursorScreenPoint();
+      const found =
+        bounds &&
+        (await guard.access.run("snapshot", {
+          at: { x: Math.round(p.x), y: Math.round(p.y) },
+        }));
+      item = found ? under(at, controlMap(found, bounds)) : null;
+    } catch {
+      item = null;
+    }
+  }
+  return cursorNote(at, item);
+}
+// After a restart, the bar asks once before anything carries on.
+let offeredResume = false;
+function resumeOffer() {
+  if (offeredResume || config.resumeWork !== true || busy || voice) return;
+  offeredResume = true;
+  const saved = unfinishedFile().read();
+  if (!saved) return;
+  const step = planLine(saved.plan, tr);
+  ui("offer", {
+    title: tr("Carry on where you left off?"),
+    text: "“" + saved.text + "”" + (step ? "\n" + step : ""),
+    left: { label: tr("Not now"), act: "resume:skip" },
+    right: { label: tr("Carry on"), act: "resume:go" },
+  });
+  return true;
+}
 function clientCallbacks(mode) {
   let settled;
   // Only when a request is on its way. While somebody is still talking, the
@@ -3682,6 +3849,8 @@ function clientCallbacks(mode) {
     prepare,
     tr: trace,
     provider: mode,
+    agent: agentSteps(mode),
+    pointer: (first) => pointerFor(first),
     model: modelSettings(config, providerEnv)[mode],
     // Off unless they turn it on, since the stronger model costs more.
     stronger:
@@ -3731,6 +3900,11 @@ function clientCallbacks(mode) {
       config.preferences,
       // The AI that hears directly also hears this computer, when chosen.
       computerSoundWanted() === "stream" && heardComputer,
+      // Only through the run step, which the person allows each time.
+      config.runCommands === true &&
+        mode !== "claudecode" &&
+        mode !== "antigravity" &&
+        "The person turned on commands. When the desktop tool offers a run step, run a command only with it, and they approve each one. That replaces the rule against terminal commands for that step alone. Never type a command into a terminal window instead.",
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
@@ -4564,6 +4738,13 @@ ipcMain.on("next", (event, act, updateRequest) => {
   }
   if (waylandOnly) return;
   if (act === "asks:seen") return write({ ...config, asksLess: true });
+  if (act === "resume:skip") return void unfinishedFile().clear();
+  if (act === "resume:go") {
+    const saved = unfinishedFile().read();
+    if (!saved || busy || voice || reviewing() || lesson) return;
+    rememberRequest(saved.text);
+    return run(carryOnRequest(saved));
+  }
   if (act.startsWith("memory:")) {
     const offer = offeredMemory;
     offeredMemory = undefined;

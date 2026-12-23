@@ -1,14 +1,22 @@
 // Only request/response vision connections can return a close-up as their
 // next (and only) image. The executor never accepts a zoom action.
 const { validate, modelTool, modelSteps } = require("./commands");
+const { sideStep, withSide } = require("./agent-steps");
 
 const zoomInstructions =
   ' If a small target is unclear, inspect it first. Use zoom alone in steps, for example [{"action":"zoom","x":400,"y":300,"w":200,"h":150,"effect":"none"}]. Give the top left and size as whole numbers on the 0–1000 full screen. Keep w and h between 10 and 500 and the rectangle inside the screen. This only reads the screen. At most three close-ups per request.';
 const detailPrompt =
   "Close-up only. Use 0 to 1000 across this image, starting at its top left. Ignore earlier coordinates. Answer, give ONE action at a point in this image, or wait to return to the full screen. Never guess.";
 const fullPrompt = "Full screen again. Use full-screen coordinates.";
+// A plan, a guide or a command only for a connection that goes through View.
 const desktopTool = (client) =>
-  modelTool(client, typeof client.zoom === "function" ? zoomInstructions : "");
+  withSide(
+    modelTool(
+      client,
+      typeof client.zoom === "function" ? zoomInstructions : "",
+    ),
+    client.agent,
+  );
 
 function validRegion(region) {
   const { x, y, w, h } = region ?? {};
@@ -101,6 +109,8 @@ class View {
   #source;
   #run;
   #bounds;
+  #side;
+  #pointed = false;
 
   constructor(client) {
     this.#client = client;
@@ -113,6 +123,7 @@ class View {
     const bound = this.#run;
     this.#run = null;
     this.#bounds = null;
+    this.#side = null;
     const source = this.#source;
     this.#source = null;
     if (!current()) return;
@@ -138,8 +149,16 @@ class View {
       if ((client.bind && !frame) || (client.zoom && !inline(frame)))
         throw Error("Missing screen image.");
     }
-    const hint = client.observe && (await client.observe(frame, !box));
+    let hint = client.observe && (await client.observe(frame, !box));
     if (!current()) return;
+    // Where the person's own pointer is, after any control map is read. The
+    // control under it is looked up once per request at most.
+    if (!box && typeof client.pointer === "function") {
+      const near = await client.pointer(!this.#pointed);
+      this.#pointed = true;
+      if (!current()) return;
+      if (near) hint = [hint, near].filter(Boolean).join("\n");
+    }
     this.#run = client.bind ? client.bind(frame) : (steps) => client.act(steps);
     if (typeof this.#run !== "function")
       throw Error("Paused · The target changed. Ask again.");
@@ -151,6 +170,7 @@ class View {
   }
 
   resolve(batch) {
+    this.#side = null;
     if (Array.isArray(batch) && batch.some((s) => s?.action === "zoom")) {
       const step = batch[0];
       if (
@@ -169,6 +189,16 @@ class View {
       const { x, y, w, h } = step;
       return { box: { x, y, w, h } };
     }
+    const side = sideStep(batch, this.#client.agent);
+    if (side) {
+      // Only on the full screen, so a close-up's coordinates never mix in.
+      if (this.region) throw Error("Unsupported action");
+      const steps = side.rest.length
+        ? modelSteps(side.rest, this.#client, this.#run)
+        : [];
+      this.#side = side;
+      return { steps };
+    }
     const checked = modelSteps(
       batch,
       this.#client,
@@ -186,8 +216,19 @@ class View {
   }
 
   act(steps) {
+    const side = this.#side;
+    this.#side = null;
     const run = this.#run;
     this.#run = this.#source = null;
+    if (side) {
+      const { agent } = this.#client;
+      if (side.plan) agent.plan(side.plan);
+      // A guide or a command never touches the screen. The next round looks
+      // again either way.
+      if (side.guide) return Promise.resolve(agent.guide(side.guide));
+      if (side.run) return Promise.resolve(agent.run(side.run));
+      if (!steps.length) return Promise.resolve("Plan shown to the person.");
+    }
     if (typeof run !== "function")
       throw Error("Paused · The target changed. Ask again.");
     return run(steps);

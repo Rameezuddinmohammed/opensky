@@ -141,6 +141,8 @@ function marker(content, text) {
 class LocalVision {
   constructor(_, callbacks, request = fetch) {
     Object.assign(this, callbacks);
+    // A small model on this computer keeps the plain desktop steps.
+    this.agent = undefined;
     this.shortcuts ??= new LocalCommands();
     this.request = request;
     this.history = [];
