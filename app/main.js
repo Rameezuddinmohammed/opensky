@@ -79,7 +79,12 @@ const {
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
-const { LiveVoice, CodexLive, VoiceMeter } = require("./live-voice");
+const {
+  LiveVoice,
+  CodexLive,
+  VoiceMeter,
+  heardComputer,
+} = require("./live-voice");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -3724,6 +3729,8 @@ function clientCallbacks(mode) {
     preferences: [
       languageInstructions(config.language),
       config.preferences,
+      // The AI that hears directly also hears this computer, when chosen.
+      computerSoundWanted() === "stream" && heardComputer,
       windowOnly.active &&
         "Only the selected window is shared. Use single native buttons at their centers, plain text or navigation keys. Use Page Up and Page Down to scroll. No global shortcuts, pointer gestures, app launches, clipboard or recording.",
     ]
@@ -4166,7 +4173,9 @@ function liveVoiceWanted() {
 }
 function twoWayVoice() {
   return (twoWay ??= new LiveVoice({
-    provider: new CodexLive(Server),
+    provider: new CodexLive(Server, {
+      computer: () => computerSoundWanted() === "call",
+    }),
     meter: voiceMeter(),
     send: (msg) => ui("live", msg),
     // Like a typed request, so the question before an action and Stop work

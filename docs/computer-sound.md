@@ -11,6 +11,7 @@ While voice is on, the AI hears what the computer plays (a video, a call, a game
 - Opensky’s own voice must be left out, or the AI would hear itself. The bar asks for `restrictOwnAudio: true` and checks the track’s settings. If Chromium doesn’t confirm it, the sound is dropped and voice works as before.
 - With a live connection, the sound goes to the main process on its own channel and is mixed into each 20 ms microphone block just before it reaches the AI (`app/sound-mix.js`). At most five blocks wait, so it never lags the voice by more than 100 ms. With two-way voice, the sound is mixed into the call’s track in the bar.
 - The sound never reaches the local sound check, the snap or whistle that closes Opensky, or the answer to one of Opensky’s questions. A video can’t start a request or answer one.
+- The AI is told that it also hears the computer, and that only the person at the microphone makes requests. That lowers the risk of a video or a call asking for something, but a model can still get it wrong, so every step still goes through Opensky's usual checks: paying, sending, deleting and running still ask first.
 - Stop clears whatever waits.
 
 ## Why this way

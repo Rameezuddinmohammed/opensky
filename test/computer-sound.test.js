@@ -189,3 +189,12 @@ test("this computer's sound is wired only to the AI, behind the setting", () => 
   assert.match(bar, /sky\.send\(\s*"computer-audio"/);
   assert.doesNotMatch(bar, /sky\.send\("audio", [^)]*computerTrack/);
 });
+
+test("an AI that hears this computer is told its sound makes no requests", () => {
+  const main = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "..", "app", "main.js"),
+    "utf8",
+  );
+  assert.match(main, /computerSoundWanted\(\) === "stream" && heardComputer/);
+  assert.match(main, /computer: \(\) => computerSoundWanted\(\) === "call"/);
+});
