@@ -92,6 +92,10 @@ function quartz() {
     clicks: () => [1, 3, 25].reduce((sum, type) => sum + counter(1, type), 0),
     // The same for keys. What Opensky types isn't in here.
     strokes: () => counter(1, 10),
+    // Milliseconds since a person last pressed or let go of a key or a mouse
+    // button. Only the time is read, never which key.
+    pressedAgo: () =>
+      1000 * Math.min(...[10, 11, 1, 2, 3, 4, 25, 26].map((t) => idle(1, t))),
     move: (p) => emit(mouse(null, 5, p, 0)),
     click(p, button, count) {
       const right = button === "right";
@@ -139,6 +143,8 @@ function windows() {
   const held = countPresses(keyboard);
   const strokes = countStrokes(held);
   const metric = lib.func("int GetSystemMetrics(int)");
+  const lastInput = lib.func("int GetLastInputInfo(void *)");
+  const ticks = ffi.load("kernel32.dll").func("uint32_t GetTickCount()");
   const clip = lib.func("int ClipCursor(const void *)");
   const affinity = lib.func(
     "int GetWindowDisplayAffinity(void *, _Out_ uint32_t *)",
@@ -178,6 +184,14 @@ function windows() {
     pressing: () => [1, 2, 4].some((button) => held(button) < 0),
     clicks: () => held.clicks(),
     strokes,
+    // Milliseconds since any input, the mouse moving included. Windows keeps
+    // only the time of the last one, never which key.
+    pressedAgo() {
+      const info = Buffer.alloc(8);
+      info.writeUInt32LE(8);
+      if (!lastInput(info)) return null;
+      return (ticks() - info.readUInt32LE(4)) >>> 0;
+    },
     enterHeld: () => held(13) < 0,
     keyDown: (key) => held(key) < 0,
     heldKeys: () => [...windowsKeys(held)],
