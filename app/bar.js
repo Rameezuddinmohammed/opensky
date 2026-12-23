@@ -369,6 +369,12 @@ async function startVoice(automatic, trialId) {
     return;
   }
   stream = mic;
+  // Also take out sound this computer plays, like a video or music, not just
+  // Opensky's own. Older versions of Electron keep the usual echo cancellation.
+  const input = mic.getAudioTracks()[0];
+  if (input?.getCapabilities?.().echoCancellation?.includes?.("all"))
+    await input.applyConstraints({ echoCancellation: "all" }).catch(() => {});
+  if (v !== version) return;
   function audioFailed() {
     if (v !== version) return;
     sky.send("stop", "microphone");

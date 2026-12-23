@@ -142,6 +142,9 @@ test("Whisper receives the correct token and keeps original scripts", async () =
       assert.equal(method, "POST");
       assert.equal(body.get("language"), code);
       assert.equal(body.get("translate"), "false");
+      // One pass, and no sound effects written out as words.
+      assert.equal(body.get("temperature_inc"), "0");
+      assert.equal(body.get("suppress_nst"), "true");
       assert.equal(body.get("file").type, "audio/wav");
       if (body.has("prompt")) {
         assert.equal(local(body.get("prompt")), undefined);

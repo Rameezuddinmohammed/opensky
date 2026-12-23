@@ -126,8 +126,12 @@ function speech(transcripts, run = async () => "ran") {
   );
   const loud = Buffer.alloc(16000 / 25, 20);
   const quiet = Buffer.alloc(16000 / 25, 0);
+  // Speech has short gaps between words, so steady sound isn't mistaken for
+  // the room.
+  let spoken = 0;
   const input = (n, isLoud = true) => {
-    for (let i = 0; i < n; i++) s.push(isLoud ? loud : quiet);
+    for (let i = 0; i < n; i++)
+      s.push(isLoud && ++spoken % 10 !== 7 ? loud : quiet);
   };
   return { s, calls, input, signals };
 }
@@ -254,9 +258,12 @@ function client(Client, transcripts, { allowed = true, act } = {}) {
       return Response.json({ text: transcripts[n++] ?? "" });
     },
   );
+  const sound = Buffer.alloc(c.rate / 25, 20);
+  const silence = Buffer.alloc(c.rate / 25);
+  let spoken = 0;
   const input = (count, loud = true) => {
-    const frame = Buffer.alloc(c.rate / 25, loud ? 20 : 0);
-    for (let i = 0; i < count; i++) c.audio(frame);
+    for (let i = 0; i < count; i++)
+      c.audio(loud && ++spoken % 10 !== 7 ? sound : silence);
   };
   // Talk for 1.8 seconds, long enough for three checks.
   const speak = async () => {

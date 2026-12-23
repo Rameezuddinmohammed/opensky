@@ -1022,7 +1022,10 @@ test("ChatGPT opens an app while the person keeps talking", async () => {
   bot.canActEarly = () => true;
   await bot.voiceReady();
   for (const count of [40, 25, 25]) {
-    push(count, true);
+    // Speech has short gaps between words.
+    push(count - 2, true);
+    push(1);
+    push(1, true);
     for (let i = 0; i < 20; i++) await tick();
   }
   assert.deepEqual(events, [[{ action: "open", text: "chrome" }]]);

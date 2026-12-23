@@ -248,6 +248,11 @@ async function transcribe(wav, request, signal, language, tr) {
   );
   form.append("response_format", "json");
   form.append("temperature", "0");
+  // Decode once. Retrying at higher temperatures mostly happens on noise, takes
+  // up to six times as long and tends to invent words.
+  form.append("temperature_inc", "0");
+  // Don't write out sounds like [Music] or (coughs) as words.
+  form.append("suppress_nst", "true");
   form.append("language", token);
   form.append("translate", "false");
   const hint = vocabulary[token];

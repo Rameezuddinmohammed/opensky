@@ -429,7 +429,8 @@ test("a failed early request retries only the completed clip", async () => {
 test("long speech and repeated pauses bound the amount of early local work", async () => {
   for (const long of [true, false]) {
     const { input, signals, actions } = setup(LocalVision, () => "Scroll up.");
-    if (long) input(150, true);
+    // Three seconds of speech, with the short gaps between words.
+    if (long) for (let i = 0; i < 15; i++) (input(9, true), input(1));
     for (let pause = 0; pause < 4; pause++) {
       input(8);
       input(4, true);
