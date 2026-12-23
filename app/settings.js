@@ -427,6 +427,15 @@ const pages = {
         prefs.talkBack,
         attempt((on) => set("talkBack", on)),
       ),
+      // Off by default. Only changes what the bar shows during a voice request.
+      toggles(
+        tr("Show the live bar"),
+        tr(
+          "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.",
+        ),
+        prefs.liveBar,
+        attempt((on) => set("liveBar", on)),
+      ),
       // Off by default. Only what they ask to keep, after a yes each time.
       toggles(
         tr("Remember what I ask you to"),

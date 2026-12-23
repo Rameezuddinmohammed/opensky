@@ -814,6 +814,7 @@ function settings() {
     comeBack: config.comeBack === true,
     remembers: config.remembers === true,
     talkBack: config.talkBack === true,
+    liveBar: config.liveBar === true,
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
       "chatgpt",

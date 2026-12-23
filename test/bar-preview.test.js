@@ -141,6 +141,10 @@ function loadBar(options = {}) {
   };
   const source = fs.readFileSync(path.join(__dirname, "../app/bar.js"), "utf8");
   vm.runInNewContext(source, sandbox, { filename: "bar.js" });
+  if (options.prefs) {
+    sandbox.givenPrefs = options.prefs;
+    vm.runInContext("prefs = givenPrefs", sandbox);
+  }
   if (options.platform) {
     sandbox.platform = options.platform;
     vm.runInContext("prefs = { platform }", sandbox);
@@ -1010,4 +1014,41 @@ test("one-window requests discard a screen track or an unidentifiable stream bef
     await ui("reset");
     assert.equal(stream.track.stops, 1);
   }
+});
+
+test("the live bar mutes in place and keeps showing that it hears you", async () => {
+  const { submit, processors, sent, ui, get } = loadBar({
+    prefs: { liveBar: true, language: "en" },
+    invoke: async () => ({ rate: 16000, capture: false }),
+  });
+  await submit();
+  assert.equal(get("mute").hidden, false);
+  const data = new Int16Array(320).fill(9000).buffer;
+  processors[0].port.onmessage({ data });
+  assert.equal(sent.at(-1)[1], data);
+  get("mute").onclick();
+  assert.equal(get("mute").getAttribute("aria-pressed"), "true");
+  processors[0].port.onmessage({ data });
+  const muted = sent.at(-1)[1];
+  assert.equal(muted.byteLength, 640);
+  assert.ok(new Int16Array(muted).every((x) => x === 0));
+  await ui("status", "Clicking");
+  assert.equal(get("wave").hidden, false);
+  assert.equal(get("bar").classList.contains("live"), true);
+  await ui("reset");
+  assert.equal(get("mute").hidden, true);
+  assert.equal(get("mute").getAttribute("aria-pressed"), "false");
+});
+
+test("without the live bar, nothing new shows and audio passes unchanged", async () => {
+  const { submit, processors, sent, ui, get } = loadBar({
+    invoke: async () => ({ rate: 16000, capture: false }),
+  });
+  await submit();
+  assert.equal(get("mute").hidden, true);
+  await ui("status", "Clicking");
+  assert.equal(get("wave").hidden, true);
+  const data = new ArrayBuffer(640);
+  processors[0].port.onmessage({ data });
+  assert.equal(sent.at(-1)[1], data);
 });
