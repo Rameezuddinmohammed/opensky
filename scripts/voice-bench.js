@@ -315,6 +315,8 @@ async function main(log = console.log) {
         speech.filter((r) => r.guessUsed).map((r) => r.guessLeadMs),
       ),
     },
+    // Speech meant for someone else, measured on written transcripts.
+    forMe: forMe(),
     medianEndMs: {
       "on this computer": median(
         speech
@@ -361,6 +363,36 @@ async function main(log = console.log) {
   }
   log(JSON.stringify(summary));
   return summary;
+}
+
+// How often speech that wasn't for Opensky would act (false starts), and how
+// often a real request would be ignored (missed), with the check off, on, and
+// with a wake word said before each real request.
+function forMe() {
+  let addressed;
+  try {
+    ({ addressed } = require(path.join(appDir, "addressed.js")));
+  } catch {
+    return null;
+  }
+  const { cases } = JSON.parse(
+    readFileSync(path.join(__dirname, "../test/fixtures/addressed.json")),
+  );
+  const count = (pass) => ({
+    falseStarts: cases.filter((c) => !c.forMe && pass(c)).length,
+    missed: cases.filter((c) => c.forMe && !pass(c)).length,
+  });
+  return {
+    cases: cases.length,
+    notForMe: cases.filter((c) => !c.forMe).length,
+    off: count(() => true),
+    on: count((c) => !addressed(c.text).ignored),
+    wakeWord: count(
+      (c) =>
+        !addressed(c.forMe ? "Sky, " + c.text : c.text, { wake: "Sky" })
+          .ignored,
+    ),
+  };
 }
 
 if (require.main === module)

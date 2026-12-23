@@ -108,6 +108,8 @@ function pitch(data, before, rate) {
 function noTranscript(client) {
   // Clear any provisional words so they don't look like an accepted command.
   client.partial?.("");
+  const ignored = client.speech?.ignored;
+  if (ignored && client.ignored) return client.ignored(ignored);
   if (client.missed) return client.missed();
   const message = "Whisper didn’t recognize a command. Try again or type it.";
   client.done(client.tr?.(message) ?? message);
@@ -159,10 +161,7 @@ class Speech {
     this.probe = request;
     this.probes++;
     this.probedAt = this.parts.length;
-    this.recognize(
-      wave(Buffer.concat(this.parts), this.rate),
-      controller.signal,
-    )
+    this.listen(wave(Buffer.concat(this.parts), this.rate), controller.signal)
       .then((text) => {
         if (this.probe === request) this.consider(text);
       })
@@ -206,10 +205,7 @@ class Speech {
     const controller = new AbortController();
     const request = { controller };
     this.partialRequest = request;
-    this.recognize(
-      wave(Buffer.concat(this.parts), this.rate),
-      controller.signal,
-    )
+    this.listen(wave(Buffer.concat(this.parts), this.rate), controller.signal)
       .then((text) => {
         if (this.partialRequest === request && text && text.trim())
           this.onPartial(text.trim());
@@ -243,7 +239,18 @@ class Speech {
       if (error && (last || error.cause?.name === "TimeoutError")) throw error;
       if (text || last) return text;
     }
-    return this.recognize(audio, signal);
+    return this.listen(audio, signal, true);
+  }
+  // Words that aren't for Opensky become no words at all, so nothing early
+  // starts, no caption shows and nothing is asked. The final words say why.
+  async listen(audio, signal, final = false) {
+    // With the check on, Whisper also says how sure it is.
+    const sure = this.addressee ? {} : undefined;
+    const text = await this.recognize(audio, signal, sure);
+    if (!this.addressee) return text;
+    const heard = this.addressee(text || "", sure);
+    if (final) this.ignored = heard.ignored || null;
+    return heard.text;
   }
   // Turn what was said so far into text, on this computer only.
   hear(last) {
@@ -252,9 +259,10 @@ class Speech {
     const controller = new AbortController();
     const pending = { controller, last };
     this.pending = pending;
-    pending.result = this.recognize(
+    pending.result = this.listen(
       wave(Buffer.concat(this.parts), this.rate),
       controller.signal,
+      true,
     )
       .then(
         (text) => (pending.text = text),

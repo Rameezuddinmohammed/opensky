@@ -518,6 +518,19 @@ const korean = {
   "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.":
     "어려운 요청은 {stronger}에 보냅니다. 한 시간에 최대 10번이며, 매번 비용이 더 듭니다.",
   "Thinking harder": "더 깊이 생각하는 중",
+  "Only act on speech meant for me": "나에게 하는 말에만 반응하기",
+  "Ignores speech to other people, storytelling, fillers and long talk that never asks for anything. Stop always works.":
+    "다른 사람에게 하는 말, 이야기, 군말, 아무것도 요청하지 않는 긴 말은 무시합니다. 중지는 언제나 작동합니다.",
+  "Wake word, optional. For example: Sky": "호출어(선택). 예: Sky",
+  "Wake word": "호출어",
+  "With a wake word, only speech that starts with it counts, plus Stop.":
+    "호출어를 정하면 그 말로 시작하는 말과 중지만 인식합니다.",
+  "Start with “{word}” when it’s for me.":
+    "저에게 말할 때는 “{word}”로 시작하세요.",
+  "That didn’t sound like it was for me, so nothing ran.":
+    "저에게 하는 말 같지 않아서 아무것도 실행하지 않았어요.",
+  "That wasn’t clear enough to act on, so nothing ran.":
+    "분명하게 들리지 않아 아무것도 실행하지 않았습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1404,6 +1417,18 @@ const simplifiedChinese = {
   "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.":
     "较难的请求交给 {stronger}。每小时最多 10 次，每次费用更高。",
   "Thinking harder": "正在深入思考",
+  "Only act on speech meant for me": "只对说给我的话做出反应",
+  "Ignores speech to other people, storytelling, fillers and long talk that never asks for anything. Stop always works.":
+    "忽略对别人说的话、讲故事、口头语，以及从不提出请求的长篇讲话。“停止”始终有效。",
+  "Wake word, optional. For example: Sky": "唤醒词（可选）。例如：Sky",
+  "Wake word": "唤醒词",
+  "With a wake word, only speech that starts with it counts, plus Stop.":
+    "设置唤醒词后，只有以它开头的话和“停止”才算数。",
+  "Start with “{word}” when it’s for me.": "对我说话时，请以“{word}”开头。",
+  "That didn’t sound like it was for me, so nothing ran.":
+    "这听起来不像是对我说的，所以什么也没做。",
+  "That wasn’t clear enough to act on, so nothing ran.":
+    "听得不够清楚，所以没有执行任何操作。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2333,6 +2358,18 @@ const traditionalChinese = {
   "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.":
     "較難的請求交給 {stronger}。每小時最多 10 次，每次費用更高。",
   "Thinking harder": "正在深入思考",
+  "Only act on speech meant for me": "只對說給我的話做出反應",
+  "Ignores speech to other people, storytelling, fillers and long talk that never asks for anything. Stop always works.":
+    "忽略對別人說的話、講故事、口頭語，以及從不提出請求的長篇講話。「停止」始終有效。",
+  "Wake word, optional. For example: Sky": "喚醒詞（可選）。例如：Sky",
+  "Wake word": "喚醒詞",
+  "With a wake word, only speech that starts with it counts, plus Stop.":
+    "設定喚醒詞後，只有以它開頭的話和「停止」才算數。",
+  "Start with “{word}” when it’s for me.": "對我說話時，請以「{word}」開頭。",
+  "That didn’t sound like it was for me, so nothing ran.":
+    "這聽起來不像是對我說的，所以什麼也沒做。",
+  "That wasn’t clear enough to act on, so nothing ran.":
+    "聽得不夠清楚，所以沒有執行任何操作。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

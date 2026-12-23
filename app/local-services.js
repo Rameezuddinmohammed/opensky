@@ -229,7 +229,15 @@ function timeoutError(error, signal, ms, text, tr) {
   });
 }
 const whisperTimeout = 30000;
-async function transcribe(wav, request, signal, language, tr) {
+// Whisper's own default for a stretch it shouldn't trust: likely no speech
+// and a low average token probability, or a probability so low that Whisper
+// would have decoded it again. `heard.doubtful` is true when every part of
+// the clip is like that. Only asked for when `heard` is passed.
+const doubtfulPart = (part) =>
+  typeof part?.avg_logprob === "number" &&
+  (part.avg_logprob < -1 ||
+    (part.no_speech_prob > 0.6 && part.avg_logprob < -0.5));
+async function transcribe(wav, request, signal, language, tr, heard) {
   const token = whisperLanguage(language);
   if (!token)
     throw Error(
@@ -246,7 +254,7 @@ async function transcribe(wav, request, signal, language, tr) {
     new Blob([Buffer.from(wav.split(",")[1], "base64")], { type: "audio/wav" }),
     "command.wav",
   );
-  form.append("response_format", "json");
+  form.append("response_format", heard ? "verbose_json" : "json");
   form.append("temperature", "0");
   // Decode once. Retrying at higher temperatures mostly happens on noise, takes
   // up to six times as long and tends to invent words.
@@ -294,6 +302,10 @@ async function transcribe(wav, request, signal, language, tr) {
   if (requestSignal.aborted) throw timeout(requestSignal.reason);
   const text = data?.text;
   if (typeof text !== "string") throw Error("Missing local transcript.");
+  if (heard) {
+    const parts = Array.isArray(data.segments) ? data.segments : [];
+    heard.doubtful = parts.length > 0 && parts.every(doubtfulPart);
+  }
   const trimmed = cleanTranscript(text, language);
   if (hint && hint.replace(/[.。]+$/u, "") === trimmed) return "";
   return /^(?:\[.*\]|\(.*\)|♪.*|you|thank you|thanks for watching)$/i.test(
