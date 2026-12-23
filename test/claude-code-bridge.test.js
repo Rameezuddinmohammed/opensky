@@ -35,7 +35,7 @@ test("the bridge uses a pipe or a socket file, never a network port", () => {
   );
   assert.equal(
     defaultUserData({ APPDATA: "C:\\Users\\a\\AppData\\Roaming" }, "win32"),
-    path.join("C:\\Users\\a\\AppData\\Roaming", "Opensky"),
+    path.win32.join("C:\\Users\\a\\AppData\\Roaming", "Opensky"),
   );
   assert.equal(defaultUserData({ OPENSKY_USER_DATA: "/x" }), "/x");
 });
