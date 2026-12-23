@@ -31,27 +31,38 @@ function isLoud(data) {
 // is the quietest moment of the last second. Even fast speech has
 // quiet moments between words, so a voice or a bang doesn't raise it, and it
 // falls again as soon as the room gets quieter. Sound that never drops for
-// a whole second becomes the new background.
+// a whole second becomes the new background. While a request is open, a
+// voice that hardly dips, say in an echoing room, could look like that. So
+// then the level only rises for sound that also stays even: a voice keeps
+// swinging between syllables, while a fan or music hardly moves.
 const backgroundRatio = 4;
 const backgroundWindow = 25;
 const backgroundWindows = 2;
+const steadyRatio = 2;
 class Background {
   constructor() {
     this.level = 0;
-    this.lows = [];
+    this.windows = [];
     this.low = Infinity;
+    this.high = 0;
     this.count = 0;
   }
-  add(value) {
+  add(value, holding = false) {
     this.low = Math.min(this.low, value);
+    this.high = Math.max(this.high, value);
     if (++this.count < backgroundWindow) return;
-    this.lows.push(this.low);
-    if (this.lows.length > backgroundWindows) this.lows.shift();
+    this.windows.push({ low: this.low, high: this.high });
+    if (this.windows.length > backgroundWindows) this.windows.shift();
     this.low = Infinity;
+    this.high = 0;
     this.count = 0;
     // Fall at once, rise only after a full second (two half-second windows).
-    const low = Math.min(...this.lows);
-    if (this.lows.length === backgroundWindows || low < this.level)
+    const low = Math.min(...this.windows.map((w) => w.low));
+    const steady = this.windows.every((w) => w.high <= w.low * steadyRatio);
+    if (
+      low < this.level ||
+      (this.windows.length === backgroundWindows && (!holding || steady))
+    )
       this.level = low;
   }
   loud(value) {
@@ -303,7 +314,8 @@ class Speech {
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
     const level = power(data);
-    this.background.add(level);
+    // Once a request is open, the room's level rises more slowly.
+    this.background.add(level, this.active);
     const loud = this.background.loud(level);
     this.parts.push(data);
     if (!this.active) {

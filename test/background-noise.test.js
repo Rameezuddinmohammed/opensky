@@ -146,6 +146,25 @@ test("steady music becomes the background within about a second", () => {
   );
 });
 
+test("a long sentence that hardly dips isn't cut off", () => {
+  // A voice in an echoing room: between syllables it only falls to 60%.
+  const x = seconds(6);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate;
+    const syllable = 0.6 + 0.4 * Math.max(0, Math.sin(2 * Math.PI * 4 * t));
+    let sum = 0;
+    for (let h = 1; h <= 8; h++) sum += Math.sin(2 * Math.PI * 140 * h * t) / h;
+    x[i] = 4000 * syllable * sum;
+  }
+  for (const fan of [0, 1000]) {
+    const heard = listen(mix(hiss(10, fan), join(seconds(1), x, seconds(3))));
+    assert.equal(heard.starts.length, 1, String(fan));
+    assert.equal(heard.ends.length, 1, String(fan));
+    // It ends after the sentence, not in the middle of it.
+    assert.ok(heard.ends[0] >= 7000, String(heard.ends));
+  }
+});
+
 test("a finished sentence can end after a shorter pause", () => {
   for (const text of [
     "What is on my screen right now.",
