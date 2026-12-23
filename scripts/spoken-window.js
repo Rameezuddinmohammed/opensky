@@ -179,7 +179,18 @@ async function verify() {
     globalThis.voiceLevel = source.createGain();
     tone.frequency.value = 300;
     voiceLevel.gain.value = 0;
-    tone.connect(voiceLevel).connect(out);
+    // A voice rises and falls about four times a second, one syllable at a
+    // time. A tone that never moves is what a fan sounds like, and Opensky
+    // takes a second of that for the room.
+    const syllables = source.createGain();
+    syllables.gain.value = 0.55;
+    const beat = source.createOscillator();
+    beat.frequency.value = 4;
+    const depth = source.createGain();
+    depth.gain.value = 0.45;
+    beat.connect(depth).connect(syllables.gain);
+    beat.start();
+    tone.connect(syllables).connect(voiceLevel).connect(out);
     tone.start();
     navigator.mediaDevices.getUserMedia = async () => {
       await source.resume();
