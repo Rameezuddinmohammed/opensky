@@ -460,7 +460,29 @@ class Speech {
     }
   }
 }
+// Off unless they turn it on: while a request runs, words turned into text
+// here are heard out first, and the app decides whether they wait their
+// turn, replace the request or stop it. Audio the AI hears itself can't be.
+function holds(client) {
+  return !!client.speech?.recognize && client.keepWorking?.() === true;
+}
+async function heardAside(client, audio, pending) {
+  const controller = pending?.controller ?? new AbortController();
+  try {
+    const text = await client.speech.transcript(
+      audio,
+      controller.signal,
+      pending,
+    );
+    if (!client.closed && !controller.signal.aborted && text)
+      client.queue?.(text);
+  } catch {
+    // Words that couldn't be heard change nothing that's running.
+  }
+}
 module.exports = {
+  holds,
+  heardAside,
   Speech,
   Background,
   wave,

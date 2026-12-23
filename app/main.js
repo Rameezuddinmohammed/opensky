@@ -106,7 +106,8 @@ const { addressed, kind } = require("./addressed");
 const { laterAsk, Later } = require("./later");
 const { memoryCommand, addNote, forgetNote } = require("./memory");
 const { Sentences, echo, talkOver } = require("./talk-back");
-const { Corrections } = require("./repair");
+const { Corrections, isCorrection } = require("./repair");
+const { Queue, decide } = require("./queue");
 const {
   SoundWake,
   SoundTeacher,
@@ -336,6 +337,44 @@ const trace = (text, values) => {
 // a retry must never turn it into a plain click or a request to the AI.
 let request,
   acted = false;
+// Off unless they turn it on: requests made while one runs wait their turn.
+// Only kept in memory, three at most.
+const queued = new Queue();
+function dropWaiting() {
+  if (!queued.size) return;
+  queued.clear();
+  ui("queued", { list: [] });
+}
+// Words that arrive while a request runs. Returns true when they wait.
+function whileBusy(text, spoken) {
+  if (config.queue !== true || !busy) return false;
+  const choice = decide(text, { isStop: spokenStop, isCorrection });
+  if (choice === "stop") {
+    if (spoken) userStop();
+    return !!spoken;
+  }
+  if (choice === "now") {
+    // Spoken words were only heard out; run them as if typed, which stops
+    // the running request first.
+    if (spoken) setImmediate(() => startNow(text));
+    return !!spoken;
+  }
+  const full = !queued.add(text);
+  ui("queued", { list: queued.list(), full });
+  return true;
+}
+function startNow(text) {
+  const fix = config.corrections === true && corrections.note(text);
+  if (config.corrections === true) corrections.remember(text, !!fix);
+  rememberRequest(text);
+  run(fix || text, request.number);
+}
+function runWaiting() {
+  if (busy || !queued.size) return;
+  const next = queued.take();
+  ui("queued", { list: queued.list() });
+  startNow(next);
+}
 // The last spoken request, for “no, I meant …”. Only kept in memory.
 const corrections = new Corrections();
 let corrected = null;
@@ -820,6 +859,7 @@ function settings() {
     talkBack: config.talkBack === true,
     liveBar: config.liveBar === true,
     corrections: config.corrections === true,
+    queue: config.queue === true,
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
       "chatgpt",
@@ -1730,6 +1770,7 @@ ipcMain.on("speaking", (event, on) => {
 });
 function userStop(message) {
   laterJobs.cancel();
+  dropWaiting();
   stop(message);
 }
 // “Take your time”, “get back to me”, or a hard question when they chose
@@ -1785,6 +1826,7 @@ function showLater(job) {
 }
 function stop(message = "") {
   const blocked = message && guard.blocked && guard.reason;
+  dropWaiting();
   // Stop wins: the voice stops first.
   hush();
   // Claude Code waits for the person before it may go on.
@@ -1868,6 +1910,12 @@ function finish(message, kind = "done") {
   if (holding === "interrupted") holding = "clicked";
   end(kind, message);
   ui("busy", false);
+  // Requests made meanwhile run one after another, but never on top of a
+  // problem, a question or a pause.
+  if (queued.size) {
+    if (["done", "reply"].includes(kind)) setTimeout(runWaiting, 600);
+    else dropWaiting();
+  }
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
@@ -3076,6 +3124,10 @@ function clientCallbacks(mode) {
       if (corrected) corrections.remember(text, !!corrected.note);
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
+    keepWorking: () => config.queue === true && busy,
+    queue: (text) => {
+      if (!whileBusy(text, true)) startNow(text);
+    },
     correct: (text) =>
       corrected?.text === text ? corrected.note || undefined : undefined,
     controlRefs: config.shareControls === true,
@@ -3120,6 +3172,7 @@ function clientCallbacks(mode) {
       !reviewing() &&
       !numbers.active &&
       !windowOnly.active &&
+      !(config.queue === true && busy) &&
       executing === undefined,
     act: async (steps, localOnly) => {
       if (!localOnly) return act(steps);
@@ -3730,6 +3783,7 @@ ipcMain.on("command", (event, input, editor) => {
     }
     return runBrowser(command);
   }
+  if (whileBusy(input, false)) return;
   rememberRequest(input);
   return run(input, request.number);
 });

@@ -66,6 +66,11 @@
 .muted #wave {
   opacity: 0.25;
 }
+#next {
+  color: var(--color-text-3);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
 #mute[aria-pressed="true"] {
   color: var(--color-stop);
 }

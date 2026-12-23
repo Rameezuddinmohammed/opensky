@@ -437,6 +437,16 @@ const pages = {
           prefs.corrections,
           attempt((on) => set("corrections", on)),
         ),
+      // Off by default. Only words turned into text on this computer.
+      prefs.hears === "here" &&
+        toggles(
+          tr("Keep working when I ask for more"),
+          tr(
+            "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.",
+          ),
+          prefs.queue,
+          attempt((on) => set("queue", on)),
+        ),
       // Off by default. Only changes what the bar shows during a voice request.
       toggles(
         tr("Show the live bar"),

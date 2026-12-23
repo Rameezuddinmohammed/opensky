@@ -11,7 +11,7 @@ const { complete } = require("./complete");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
 
-const { Speech, noTranscript } = require("./speech");
+const { Speech, noTranscript, holds, heardAside } = require("./speech");
 const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const {
   endpoint,
@@ -150,6 +150,9 @@ class LocalVision {
     this.rate = 16000;
     this.speech = new Speech(
       () => {
+        // Off unless they turn it on: while a request runs, new words wait
+        // to be heard out before anything is cancelled.
+        if (holds(this)) return;
         this.interrupt();
         this.status("Listening…");
       },
@@ -261,6 +264,7 @@ class LocalVision {
   }
   async ask(text, audio, pending, early) {
     if (this.closed) return;
+    if (audio && holds(this)) return heardAside(this, audio, pending);
     this.round?.abort();
     const round = (this.round = pending?.controller ?? new AbortController());
     const { signal } = round;
