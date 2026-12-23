@@ -107,6 +107,10 @@ Install the dependencies with `npm ci`, then pick a command.
 
 The spoken test uses `say` and `afconvert` on macOS. On other platforms, or with `--text`, the script sends a typed request and a red image. Report those timings separately.
 
+### Your own speed log
+
+To time real requests on your own computer, start Opensky with `OPENSKY_TIMINGS=1` set, for example `set OPENSKY_TIMINGS=1 && npm start` in a Windows Command Prompt or `OPENSKY_TIMINGS=1 npm start` on a Mac or Linux. Use it as usual, then run `npm run timings`. It prints medians for each AI, spoken and typed: the time from when Opensky took the request to the first input, the time to the end and the number of pictures sent to the AI. For a spoken request the clock starts when Opensky decides you've finished, so add the pause it waits for, 0.26 to 1.2 seconds. Each request adds one line to `timings.jsonl` in Opensky's settings folder. It holds only times and counts, never what you said, the reply, a picture or a name on the screen. Delete the file to start over.
+
 To measure the app without an API call, run `npm run smoke` in a graphical session. It times a local `label` command from submission to the update of the Electron overlay, before the display refreshes.
 
 ## Local models
