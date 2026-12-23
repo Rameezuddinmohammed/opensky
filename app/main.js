@@ -77,6 +77,7 @@ const {
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
 const { Subscription, Server } = require("./codex");
+const { LiveVoice, CodexLive, VoiceMeter } = require("./live-voice");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -329,6 +330,8 @@ const holdToTalk = new HoldToTalk({
 function end(kind, data) {
   timings.end(kind);
   if (kind === "reply") sayAloud(data, true);
+  // A request the voice model handed off: it tells the person how it went.
+  twoWay?.finished(kind, data);
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
@@ -672,6 +675,8 @@ const guard = new Guard({
         },
         onStop: () => stop(),
         onVisible: (visible) => {
+          // The voice model doesn't hear the answer to a question.
+          twoWay?.pause(visible);
           ui("review", visible);
           visibility.review(visible);
         },
@@ -937,6 +942,7 @@ function change(name, value) {
       "talkBack",
       "forMe",
       "wakeWord",
+      "liveVoice",
     ].includes(name)
   )
     stop();
@@ -985,6 +991,8 @@ function settings() {
     liveBar: config.liveBar === true,
     corrections: config.corrections === true,
     queue: config.queue === true,
+    liveVoice: config.liveVoice === true,
+    liveVoiceMinutes: voiceMeter().minutes(),
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
       "chatgpt",
@@ -2158,6 +2166,8 @@ let talking = null,
   lastSaid = "";
 function sayAloud(text, final = false) {
   if (config.talkBack !== true || !voice || typeof text !== "string") return;
+  // The voice model reads out what it handed off.
+  if (twoWay?.active && twoWay.task) return;
   talking ??= new Sentences();
   const lines = talking.take(text, final);
   lastSaid = talking.spoken;
@@ -2254,6 +2264,7 @@ function stop(message = "") {
   left = { pictures };
   live?.close();
   live = null;
+  twoWay?.stop();
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
@@ -3986,7 +3997,8 @@ ipcMain.on("audio", (_, bytes) => {
   if (speakingAloud && !live?.speech && !reviewing()) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
-  else live?.audio(bytes);
+  // During a two-way call, requests come from the voice model instead.
+  else if (!twoWay?.active) live?.audio(bytes);
 });
 ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (event.sender !== bar?.webContents) return;
@@ -4099,8 +4111,62 @@ async function startListening(requested, automatic) {
       // They let go before saying anything.
       if (live === client && voice && !busy) stop();
     });
-  return { capture: !compositor, rate: client.rate || 24000 };
+  return {
+    capture: !compositor,
+    rate: client.rate || 24000,
+    live: liveVoiceWanted(),
+  };
 }
+// Two-way voice: off by default, and only on the ChatGPT sign-in for now.
+// The voice layer takes any provider with the same four methods.
+let twoWay = null;
+let meter = null;
+function voiceMeter() {
+  return (meter ??= new VoiceMeter(
+    path.join(app.getPath("userData"), "live-voice.json"),
+  ));
+}
+function liveVoiceWanted() {
+  return (
+    config.liveVoice === true &&
+    provider() === "chatgpt" &&
+    !waylandOnly &&
+    !setup?.trial
+  );
+}
+function twoWayVoice() {
+  return (twoWay ??= new LiveVoice({
+    provider: new CodexLive(Server),
+    meter: voiceMeter(),
+    send: (msg) => ui("live", msg),
+    // Like a typed request, so the question before an action and Stop work
+    // exactly as they do now.
+    run: (text) => {
+      if (busy || !voice) return false;
+      rememberRequest(text);
+      run(text, request.number);
+    },
+    note: (text) =>
+      voice &&
+      ui("end", {
+        kind: "note",
+        text: tr(text) + " " + tr("Regular voice is on."),
+      }),
+    busy: () => busy,
+    partial: (text) => text && ui("partial", text),
+  }));
+}
+ipcMain.handle("live-offer", async (event, sdp) => {
+  if (event.sender !== bar?.webContents) return null;
+  if (!voice || !liveVoiceWanted() || typeof sdp !== "string") return null;
+  if (sdp.length > 20000) return null;
+  return twoWayVoice().offer(sdp);
+});
+ipcMain.on("live-event", (event, msg) => {
+  if (event.sender !== bar?.webContents || !twoWay || !voice) return;
+  if (msg?.type === "failed") return void twoWay.fallBack("connection");
+  twoWay.event(msg);
+});
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
 ipcMain.on("warm", () => {
   if (lesson || waylandOnly) return;
@@ -4261,6 +4327,7 @@ async function runBrowser(command) {
             globalKeys,
             onStop: () => stop(),
             onVisible: (visible) => {
+              twoWay?.pause(visible);
               ui("review", visible);
               visibility.review(visible);
             },

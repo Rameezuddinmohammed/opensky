@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("sky", {
         "warm",
         "standby-audio",
         "speaking",
+        "live-event",
       ].includes(name)
     )
       ipc.send(name, ...args);
@@ -37,6 +38,7 @@ contextBridge.exposeInMainWorld("sky", {
         "openLink",
         "openSetup",
         "teachSound",
+        "live-offer",
       ].includes(name)
     )
       return ipc.invoke(name, ...args);

@@ -434,6 +434,25 @@ const pages = {
         prefs.talkBack,
         attempt((on) => set("talkBack", on)),
       ),
+      // Off by default. The ChatGPT sign-in only, through Codex's live voice.
+      chat &&
+        toggles(
+          tr("Talk back and forth (preview)"),
+          [
+            tr(
+              "A voice from ChatGPT talks with you, and Opensky does what you ask on screen, with the same questions and Stop. It uses your plan’s voice minutes, which are limited. When live voice isn’t available, regular voice takes over and the bar says so.",
+            ),
+            prefs.liveVoiceMinutes > 0 &&
+              tr(
+                "About {minutes} min used in the last 5 hours, counted on this computer.",
+                { minutes: prefs.liveVoiceMinutes },
+              ),
+          ]
+            .filter(Boolean)
+            .join(" "),
+          prefs.liveVoice,
+          attempt((on) => set("liveVoice", on)),
+        ),
       // Off by default. Only words turned into text on this computer.
       prefs.hears === "here" &&
         toggles(

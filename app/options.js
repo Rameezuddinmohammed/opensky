@@ -18,6 +18,7 @@ const options = {
   liveBar: flag,
   corrections: flag,
   queue: flag,
+  liveVoice: flag,
   forMe: flag,
   wakeWord: (value) =>
     typeof value === "string" &&
