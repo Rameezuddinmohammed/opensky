@@ -35,9 +35,11 @@ function addressed(text, { wake } = {}) {
   if (!said) return { text: "" };
   const word = strip(wake);
   if (word) {
+    // The word ends where no letter, mark or digit follows. \b knows only
+    // English letters, so a wake word like Zoë or రాము never matched.
     const call = new RegExp(
-      `^(?:hey |hi |ok(?:ay)? )?${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b[\\s,.!?:;-]*`,
-      "i",
+      `^(?:hey |hi |ok(?:ay)? )?${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{M}\\p{N}])[\\s,.!?:;-]*`,
+      "iu",
     );
     if (call.test(said)) {
       said = said.replace(call, "");

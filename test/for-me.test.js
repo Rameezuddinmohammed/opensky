@@ -18,6 +18,20 @@ test("Stop gets through even with a wake word", () => {
     assert.equal(addressed(text, { wake: "Sky" }).ignored, undefined, text);
 });
 
+test("a wake word in any language is found and taken off", () => {
+  // \b knows only English letters, so these never woke Opensky.
+  const cases = [
+    ["Zoë", "Zoë open mail", "open mail"],
+    ["Chloé", "hey Chloé, open mail", "open mail"],
+    ["जार्विस", "जार्विस मेल खोलो", "मेल खोलो"],
+    ["రాము", "రాము మెయిల్ తెరువు", "మెయిల్ తెరువు"],
+  ];
+  for (const [wake, said, text] of cases)
+    assert.deepEqual(addressed(said, { wake }), { text }, wake);
+  // A longer word that starts with it is still someone else.
+  assert.equal(addressed("Zoëy open mail", { wake: "Zoë" }).ignored, "wake");
+  assert.equal(addressed("రాముడు open", { wake: "రాము" }).ignored, "wake");
+});
 test("a wake word is required, then taken off the request", () => {
   assert.deepEqual(addressed("Sky, open Spotify.", { wake: "Sky" }), {
     text: "open Spotify.",

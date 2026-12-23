@@ -64,6 +64,9 @@ let steps;
 let seen;
 let asked = 0;
 let thinks = 900;
+// What goes wrong with the AI: a rejected key, no network, or nothing.
+let trouble;
+let cancelled = 0;
 globalThis.fetch = async (address, options) => {
   const url = String(address);
   if (url.endsWith("/health")) return Response.json({ status: "ok" });
@@ -74,7 +77,36 @@ globalThis.fetch = async (address, options) => {
   assert(url.endsWith("/chat/completions"), "Unexpected address");
   asked++;
   log("the AI is asked");
-  await wait(thinks);
+  if (trouble === "offline")
+    throw Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(Error("getaddrinfo ENOTFOUND"), {
+        code: "ENOTFOUND",
+      }),
+    });
+  if (trouble === "key")
+    return Response.json(
+      {
+        error: {
+          message: "Incorrect API key provided",
+          code: "invalid_api_key",
+        },
+      },
+      { status: 401 },
+    );
+  // Stop must reach the request itself, or a slow AI keeps working.
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, thinks);
+    options.signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        cancelled++;
+        log("the AI request is cancelled");
+        reject(options.signal.reason ?? Error("Aborted"));
+      },
+      { once: true },
+    );
+  });
   const { content } = JSON.parse(options.body).messages.at(-1);
   const done = content.some?.(({ text }) => text?.startsWith("Updated"));
   const picture = content.find?.(({ image_url }) => image_url)?.image_url.url;
@@ -552,6 +584,40 @@ async function verify() {
       },
     );
   }
+  // When the AI fails, the person hears why, nothing is typed, and the next
+  // request works.
+  for (const [what, name] of [
+    ["key", "a rejected key"],
+    ["offline", "no network"],
+  ]) {
+    trouble = what;
+    await scenario(
+      name + " types nothing",
+      { ends: "notice", text: "" },
+      async () => {
+        await listen();
+        await speak();
+      },
+    );
+    trouble = undefined;
+    await scenario("a request after " + name, {}, async () => {
+      await listen();
+      await speak();
+    });
+  }
+  await scenario("Stop while the AI is slow, then ask again", {}, async () => {
+    thinks = 60000;
+    const before = cancelled;
+    await listen();
+    await thinking();
+    await until(() => bar.isVisible(), "the bar with Stop");
+    await wait(300);
+    await person.click(await button("stop"));
+    await until(() => cancelled > before, "the request cancelled", 3000);
+    thinks = 900;
+    await wait(300);
+    await type("Fill in the greeting");
+  });
   tell("quit");
   await wait(200);
   assert.deepEqual(failures, []);
