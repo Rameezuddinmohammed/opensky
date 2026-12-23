@@ -281,7 +281,28 @@ class Speech {
     } else if (last || error?.cause?.name === "TimeoutError") this.end();
     else this.hear(true);
   }
+  // Hold to talk: while the shortcut is held, every sound is part of the
+  // request and no pause ends it. `hold(false)` drops the hold without
+  // sending anything.
+  hold(on = true) {
+    this.held = on === true;
+    if (this.held) this.heard = 0;
+  }
+  // Letting go sends what was said at once. Returns "sent", or "cancelled"
+  // when nothing was said, or null when no hold is open.
+  letGo() {
+    if (!this.held) return null;
+    const said = this.active && this.heard >= onsetBlocks;
+    this.held = false;
+    if (said) {
+      this.end();
+      return "sent";
+    }
+    this.reset();
+    return "cancelled";
+  }
   end() {
+    this.held = false;
     if (this.pending?.stale) this.discardTranscript();
     // The submitted turn now owns cancellation of the local request.
     const { pending, started } = this;
@@ -309,6 +330,29 @@ class Speech {
     this.voiced = 0;
     this.quiet = 0;
     this.active = false;
+    this.held = false;
+  }
+  // While the shortcut is held, the request starts with the first sound and
+  // only letting go ends it. No first step starts early, because the keys that
+  // are held down would join anything it types.
+  pushHeld(loud) {
+    if (loud) this.heard++;
+    if (!this.active) {
+      const prefix = this.parts;
+      this.start();
+      // Starting a request resets the speech, but not the hold.
+      this.held = true;
+      this.parts = prefix;
+      this.active = true;
+      this.partialBlocks = 0;
+    }
+    this.loud = loud ? this.loud + 1 : 0;
+    this.quiet = loud ? 0 : this.quiet + 1;
+    if (loud && !this.partialRequest && ++this.partialBlocks >= 15) {
+      this.partialBlocks = 0;
+      this.startPartial();
+    }
+    if (this.parts.length >= 1500) this.end();
   }
   push(bytes) {
     const data = Buffer.from(bytes);
@@ -318,6 +362,7 @@ class Speech {
     this.background.add(level, this.active);
     const loud = this.background.loud(level);
     this.parts.push(data);
+    if (this.held) return this.pushHeld(loud);
     if (!this.active) {
       if (this.parts.length > 14) this.parts.shift();
       // Only check for a pitch while it might be the start of speech.

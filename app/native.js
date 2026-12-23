@@ -179,6 +179,7 @@ function windows() {
     clicks: () => held.clicks(),
     strokes,
     enterHeld: () => held(13) < 0,
+    keyDown: (key) => held(key) < 0,
     heldKeys: () => [...windowsKeys(held)],
     cursorPixels() {
       const p = Buffer.alloc(8);

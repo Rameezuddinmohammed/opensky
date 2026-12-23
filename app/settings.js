@@ -412,6 +412,14 @@ const pages = {
           prefs.autoListen,
           attempt((on) => set("autoListen", on)),
         ),
+      prefs.voice &&
+        prefs.holdToTalkWorks &&
+        toggles(
+          tr("Hold the shortcut to talk"),
+          tr("Let go to send. A quick press still listens until you pause."),
+          prefs.holdToTalk,
+          attempt((on) => set("holdToTalk", on)),
+        ),
       hearing(),
     ];
   },

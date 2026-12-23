@@ -520,6 +520,9 @@ const korean = {
   "Say it instead of typing": "입력하는 대신 말하세요",
   "You can still type": "계속 입력할 수 있습니다",
   "Start listening when Opensky opens": "Opensky를 열 때 듣기 시작",
+  "Hold the shortcut to talk": "단축키를 누르고 있는 동안 말하기",
+  "Let go to send. A quick press still listens until you pause.":
+    "손을 떼면 보냅니다. 짧게 누르면 말을 멈출 때까지 듣습니다.",
   "{service} hears you directly while you talk.":
     "말하는 동안 {service}에서 음성을 직접 듣습니다.",
   "Turn speech into text on {computer}": "{computer}에서 음성을 텍스트로 변환",
@@ -1374,6 +1377,9 @@ const simplifiedChinese = {
   "Say it instead of typing": "用说话代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "打开 Opensky 时开始聆听",
+  "Hold the shortcut to talk": "按住快捷键说话",
+  "Let go to send. A quick press still listens until you pause.":
+    "松开即发送。短按仍会一直聆听，直到你停顿。",
   "{service} hears you directly while you talk.":
     "说话时，{service} 会直接听到你的声音。",
   "Turn speech into text on {computer}": "在{computer}上把语音转成文字",
@@ -2276,6 +2282,9 @@ const traditionalChinese = {
   "Say it instead of typing": "以語音代替打字",
   "You can still type": "你仍可以打字",
   "Start listening when Opensky opens": "開啟 Opensky 時開始聆聽",
+  "Hold the shortcut to talk": "按住快速鍵說話",
+  "Let go to send. A quick press still listens until you pause.":
+    "放開即送出。短按仍會持續聆聽，直到你停頓。",
   "{service} hears you directly while you talk.":
     "說話時，{service} 會直接聽到你的聲音。",
   "Turn speech into text on {computer}": "在{computer}上把語音轉成文字",
