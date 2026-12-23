@@ -219,3 +219,42 @@ test("Speech waits less after a finished sentence than one that trails off", asy
     assert.equal(ended, true, text);
   }
 });
+
+// The real-app run speaks with a tone. A tone that never moves for over a
+// second is a fan by design; one that rises and falls like syllables is a
+// voice, and must reach Whisper whole.
+test("a voice-like tone that rises and falls is heard; a flat one is the room", () => {
+  const block = (amp, t0, syllables) => {
+    const b = Buffer.alloc(size * 2);
+    for (let i = 0; i < size; i++) {
+      const t = (t0 + i) / rate;
+      const env = syllables ? 0.55 + 0.45 * Math.sin(2 * Math.PI * 4 * t) : 1;
+      b.writeInt16LE(
+        Math.round(amp * env * 32767 * Math.sin(2 * Math.PI * 300 * t)),
+        i * 2,
+      );
+    }
+    return b;
+  };
+  const heard = (ms, syllables) => {
+    let sent = 0;
+    const speech = new Speech(
+      () => {},
+      (audio) => (sent = audio.length),
+      null,
+      rate,
+      () => false,
+    );
+    let t = 0;
+    const push = (amp, count, s) => {
+      for (let k = 0; k < count; k++, t += size) speech.push(block(amp, t, s));
+    };
+    push(0.001, 100, false);
+    push(0.3, ms / 20, syllables);
+    push(0.001, 150, false);
+    return sent / 2 / rate;
+  };
+  assert.ok(heard(1200, true) > 1.2);
+  assert.ok(heard(3000, true) > 3);
+  assert.ok(heard(1200, false) < 0.5);
+});

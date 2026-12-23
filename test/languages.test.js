@@ -297,3 +297,23 @@ test("translated READMEs keep installation, provider and support details current
     }
   }
 });
+
+test("Stop is heard in Hindi, Urdu and Telugu, only as the whole sentence", () => {
+  const { spokenStop } = require("../app/languages");
+  for (const text of [
+    "ఆపు",
+    "ఆపండి.",
+    "ఆగు",
+    "रुको!",
+    "रुक जाओ",
+    "Ruko",
+    "bas karo",
+    "رکو",
+    "aagu",
+  ])
+    assert.equal(spokenStop(text), true, text);
+  // “Band karo” also means “close it”, and a request only containing Stop
+  // stops nothing.
+  for (const text of ["बंद करो", "band karo", "bas", "ruko mat", "ఆపు ఆ పాట"])
+    assert.equal(spokenStop(text), false, text);
+});

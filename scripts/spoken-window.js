@@ -10,7 +10,13 @@ const { execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const { app, BrowserWindow, nativeImage, screen } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  nativeImage,
+  screen,
+} = require("electron");
 
 const profile = process.argv[2];
 const mac = process.platform === "darwin";
@@ -58,6 +64,9 @@ let steps;
 let seen;
 let asked = 0;
 let thinks = 900;
+// What goes wrong with the AI: a rejected key, no network, or nothing.
+let trouble;
+let cancelled = 0;
 globalThis.fetch = async (address, options) => {
   const url = String(address);
   if (url.endsWith("/health")) return Response.json({ status: "ok" });
@@ -68,7 +77,36 @@ globalThis.fetch = async (address, options) => {
   assert(url.endsWith("/chat/completions"), "Unexpected address");
   asked++;
   log("the AI is asked");
-  await wait(thinks);
+  if (trouble === "offline")
+    throw Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(Error("getaddrinfo ENOTFOUND"), {
+        code: "ENOTFOUND",
+      }),
+    });
+  if (trouble === "key")
+    return Response.json(
+      {
+        error: {
+          message: "Incorrect API key provided",
+          code: "invalid_api_key",
+        },
+      },
+      { status: 401 },
+    );
+  // Stop must reach the request itself, or a slow AI keeps working.
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, thinks);
+    options.signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        cancelled++;
+        log("the AI request is cancelled");
+        reject(options.signal.reason ?? Error("Aborted"));
+      },
+      { once: true },
+    );
+  });
   const { content } = JSON.parse(options.body).messages.at(-1);
   const done = content.some?.(({ text }) => text?.startsWith("Updated"));
   const picture = content.find?.(({ image_url }) => image_url)?.image_url.url;
@@ -146,10 +184,25 @@ async function verify() {
     return send(channel, name, data);
   };
   for (const name of ["focus", "blur"]) bar.on(name, () => log("bar", name));
+  // What the bar itself reports, so a failure here can be read in the log.
+  bar.webContents.on("console-message", (event) =>
+    log("bar console", event.level, event.message),
+  );
+  process.on("uncaughtException", (e) => log("main error", e?.stack || e));
   await until(
     () => run('typeof prefs === "object" && !!prefs?.configured'),
     "settings",
-  );
+  ).catch(async (e) => {
+    log(
+      "bar state",
+      await run(
+        'JSON.stringify({ prefs: typeof prefs === "object" ? Object.keys(prefs || {}).length : typeof prefs, configured: globalThis.prefs?.configured, mode: typeof mode === "string" ? mode : null })',
+      ).catch((err) => String(err)),
+    );
+    for (const win of BrowserWindow.getAllWindows())
+      log("window", win.webContents.getURL(), win.isVisible());
+    throw e;
+  });
   // A tone stands in for a voice.
   await run(`(() => {
     const source = new AudioContext();
@@ -158,7 +211,18 @@ async function verify() {
     globalThis.voiceLevel = source.createGain();
     tone.frequency.value = 300;
     voiceLevel.gain.value = 0;
-    tone.connect(voiceLevel).connect(out);
+    // A voice rises and falls about four times a second, one syllable at a
+    // time. A tone that never moves is what a fan sounds like, and Opensky
+    // takes a second of that for the room.
+    const syllables = source.createGain();
+    syllables.gain.value = 0.55;
+    const beat = source.createOscillator();
+    beat.frequency.value = 4;
+    const depth = source.createGain();
+    depth.gain.value = 0.45;
+    beat.connect(depth).connect(syllables.gain);
+    beat.start();
+    tone.connect(syllables).connect(voiceLevel).connect(out);
     tone.start();
     navigator.mediaDevices.getUserMedia = async () => {
       await source.resume();
@@ -240,6 +304,32 @@ async function verify() {
     );
 
   const failures = [];
+  let shots = 0;
+  const proof = async (name, took, problem) => {
+    fs.mkdirSync(env.OPENSKY_PROOF, { recursive: true });
+    const file = (end) =>
+      path.join(
+        env.OPENSKY_PROOF,
+        String(++shots).padStart(2, "0") +
+          "-" +
+          name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60) +
+          end,
+      );
+    try {
+      const { size } = screen.getPrimaryDisplay();
+      const [first] = await desktopCapturer.getSources({
+        types: ["screen"],
+        thumbnailSize: size,
+      });
+      if (first) fs.writeFileSync(file(".png"), first.thumbnail.toPNG());
+    } catch (error) {
+      console.log("     no screenshot: " + error.message);
+    }
+    fs.appendFileSync(
+      path.join(env.OPENSKY_PROOF, "scenarios.jsonl"),
+      JSON.stringify({ name, ok: !problem, ms: took, events }) + "\n",
+    );
+  };
   // `text` is what the editor must have in the end, and `ends` how it ended.
   const scenario = async (
     name,
@@ -263,11 +353,10 @@ async function verify() {
     } catch (error) {
       problem = error;
     }
-    console.log(
-      problem ? "FAIL" : "ok  ",
-      name,
-      `(${Math.round(performance.now() - from)} ms)`,
-    );
+    const took = Math.round(performance.now() - from);
+    console.log(problem ? "FAIL" : "ok  ", name, `(${took} ms)`);
+    // Proof for a person: the screen at the end, the timeline and the time.
+    if (env.OPENSKY_PROOF) await proof(name, took, problem);
     if (problem) {
       failures.push(name);
       console.log("     " + problem.message.replaceAll("\n", "\n     "));
@@ -495,6 +584,40 @@ async function verify() {
       },
     );
   }
+  // When the AI fails, the person hears why, nothing is typed, and the next
+  // request works.
+  for (const [what, name] of [
+    ["key", "a rejected key"],
+    ["offline", "no network"],
+  ]) {
+    trouble = what;
+    await scenario(
+      name + " types nothing",
+      { ends: "notice", text: "" },
+      async () => {
+        await listen();
+        await speak();
+      },
+    );
+    trouble = undefined;
+    await scenario("a request after " + name, {}, async () => {
+      await listen();
+      await speak();
+    });
+  }
+  await scenario("Stop while the AI is slow, then ask again", {}, async () => {
+    thinks = 60000;
+    const before = cancelled;
+    await listen();
+    await thinking();
+    await until(() => bar.isVisible(), "the bar with Stop");
+    await wait(300);
+    await person.click(await button("stop"));
+    await until(() => cancelled > before, "the request cancelled", 3000);
+    thinks = 900;
+    await wait(300);
+    await type("Fill in the greeting");
+  });
   tell("quit");
   await wait(200);
   assert.deepEqual(failures, []);

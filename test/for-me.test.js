@@ -18,6 +18,38 @@ test("Stop gets through even with a wake word", () => {
     assert.equal(addressed(text, { wake: "Sky" }).ignored, undefined, text);
 });
 
+test("Stop in Hindi, Urdu or Telugu gets through, and long requests in them aren't chatter", () => {
+  for (const text of ["ఆపు", "ఆగండి", "रुको!", "Ruko.", "رکو", "aapu"]) {
+    assert.deepEqual(addressed(text), { text }, text);
+    assert.deepEqual(addressed(text, { wake: "Sky" }), { text }, text);
+  }
+  // The long-talk rule knows only English words.
+  const hindi =
+    "मेरे ईमेल में जो कल का बिल आया है उसे खोलकर उसकी कुल रकम देखो और फिर उसे उस शीट में सही पंक्ति में डाल दो जो खुली है";
+  assert.equal(addressed(hindi).ignored, undefined);
+  const roman =
+    "kal jo bill aaya tha mere email mein usko kholo aur uski total amount us sheet mein sahi jagah pe daal do jo abhi khuli hai";
+  assert.equal(addressed(roman).ignored, undefined);
+  // Long English talk that asks for nothing is still chatter.
+  const talk =
+    "so yesterday we went to the market and there was this huge crowd near the station and everyone was waiting for the bus that never came at all";
+  assert.equal(addressed(talk).ignored, "chatter");
+});
+
+test("a wake word in any language is found and taken off", () => {
+  // \b knows only English letters, so these never woke Opensky.
+  const cases = [
+    ["Zoë", "Zoë open mail", "open mail"],
+    ["Chloé", "hey Chloé, open mail", "open mail"],
+    ["जार्विस", "जार्विस मेल खोलो", "मेल खोलो"],
+    ["రాము", "రాము మెయిల్ తెరువు", "మెయిల్ తెరువు"],
+  ];
+  for (const [wake, said, text] of cases)
+    assert.deepEqual(addressed(said, { wake }), { text }, wake);
+  // A longer word that starts with it is still someone else.
+  assert.equal(addressed("Zoëy open mail", { wake: "Zoë" }).ignored, "wake");
+  assert.equal(addressed("రాముడు open", { wake: "రాము" }).ignored, "wake");
+});
 test("a wake word is required, then taken off the request", () => {
   assert.deepEqual(addressed("Sky, open Spotify.", { wake: "Sky" }), {
     text: "open Spotify.",

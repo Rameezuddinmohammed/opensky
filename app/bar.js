@@ -384,6 +384,10 @@ function reset() {
   context = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
+  computerTrack?.stop();
+  computerTrack = null;
+  soundMixer?.close();
+  soundMixer = null;
   voice = audioReady = busy = waiting = muted = false;
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
@@ -449,6 +453,9 @@ function stopStandby() {
   standbyStream?.getTracks().forEach((t) => t.stop());
   standbyStream = null;
 }
+// This computer's own sound, when they turned that on, and what mixes it in.
+let computerTrack = null;
+let soundMixer = null;
 // Two-way voice: one call at a time, which the main process can end.
 let liveCall = null;
 function dropLive() {
@@ -492,9 +499,17 @@ async function startVoice(automatic, trialId) {
   // A request has its own microphone. Listening for a sound waits.
   stopStandby();
   show("listening");
-  const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-  });
+  const mic = await navigator.mediaDevices
+    .getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+      },
+    })
+    .catch((cause) => {
+      throw Error(micTrouble(cause), { cause });
+    });
   if (v !== version) {
     mic.getTracks().forEach((t) => t.stop());
     return;
@@ -515,10 +530,27 @@ async function startVoice(automatic, trialId) {
   const track = mic.getAudioTracks()[0];
   if (!track || track.readyState === "ended") return audioFailed();
   track.onended = audioFailed;
+  // Off by default: the AI also hears this computer. Only the AI: the
+  // regular path below never gets it, so a video can't start a request.
+  if (session.sound) {
+    const sound = await computerSound(navigator.mediaDevices);
+    if (v !== version) {
+      sound?.stop();
+      return;
+    }
+    computerTrack = sound;
+  }
   // Two-way voice rides on the same microphone. The regular path below
   // keeps running, for spoken answers to a question and for the sound that
   // closes Opensky, and takes over if the call can't be made.
-  if (session.live) startLive(track, v);
+  if (session.live) {
+    let heard = track;
+    if (computerTrack && session.sound === "call") {
+      soundMixer = new AudioContext();
+      heard = mixSound(soundMixer, track, computerTrack);
+    }
+    startLive(heard, v);
+  }
   // Even complete silence produces a block every 20 ms. Start the deadline
   // after permission is granted, and avoid scheduling a timer per block.
   let lastBlock = performance.now();
@@ -553,6 +585,22 @@ async function startVoice(automatic, trialId) {
     .createMediaStreamSource(stream)
     .connect(processor)
     .connect(context.destination);
+  // This computer's sound goes separately, so only the AI gets it: never the
+  // sound that closes Opensky, and never an answer to one of its questions.
+  if (computerTrack && session.sound === "stream") {
+    const heard = new AudioWorkletNode(context, "pcm");
+    heard.port.onmessage = ({ data }) => {
+      if (voice && v === version && data?.byteLength === rate / 25)
+        sky.send(
+          "computer-audio",
+          muted ? new ArrayBuffer(data.byteLength) : data,
+        );
+    };
+    context
+      .createMediaStreamSource(new MediaStream([computerTrack]))
+      .connect(heard)
+      .connect(context.destination);
+  }
   await context.resume();
   if (v === version && session.capture) {
     try {
