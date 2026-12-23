@@ -104,6 +104,7 @@ const { serviceName, isLive, strongerModel } = require("./ai");
 const { Budget, difficulty } = require("./effort");
 const { addressed, kind } = require("./addressed");
 const { laterAsk, Later } = require("./later");
+const { memoryCommand, addNote, forgetNote } = require("./memory");
 const {
   SoundWake,
   SoundTeacher,
@@ -808,6 +809,7 @@ function settings() {
     askEarly: config.askEarly === true,
     thinkHarder: config.thinkHarder === true,
     comeBack: config.comeBack === true,
+    remembers: config.remembers === true,
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
       "chatgpt",
@@ -1642,6 +1644,50 @@ function teachAudio(bytes) {
   } catch (error) {
     ui("teach", { error: tr(error.message) });
   }
+}
+// Remember, forget or show what they asked to keep. Saving or removing a
+// line always waits for their yes on the bar.
+let offeredMemory;
+const memoryOffer = "\u0000memory";
+function memoryAsk({ kind, note }) {
+  const preferences = config.preferences || "";
+  offeredMemory = undefined;
+  if (kind === "list")
+    return (
+      preferences ||
+      tr("Nothing saved yet. Say “remember that …” and I’ll keep it.")
+    );
+  if (kind === "forget") {
+    const { preferences: next, removed } = forgetNote(preferences, note);
+    if (!removed.length) return tr("That isn’t in your instructions.");
+    offeredMemory = { kind, next, removed };
+    return memoryOffer;
+  }
+  try {
+    const next = addNote(preferences, note);
+    if (next === preferences) return tr("I already keep that.");
+    offeredMemory = { kind, next, note };
+    return memoryOffer;
+  } catch (e) {
+    return tr(e.message);
+  }
+}
+function memoryNotice() {
+  const forget = offeredMemory?.kind === "forget";
+  return {
+    title: tr(forget ? "Forget this?" : "Remember this?"),
+    text:
+      (forget ? offeredMemory.removed.join("\n") : offeredMemory?.note) +
+      "\n" +
+      tr(
+        "Your instructions go to your AI with each request. You can edit them in Settings.",
+      ),
+    left: { label: tr("Not now"), act: "memory:skip" },
+    right: {
+      label: tr(forget ? "Forget" : "Remember"),
+      act: forget ? "memory:forget" : "memory:add",
+    },
+  };
 }
 // The person's own Stop, Escape or close. Stop wins over everything,
 // questions answered in the background included.
@@ -2914,6 +2960,7 @@ function clientCallbacks(mode) {
       Boolean(
         spokenStop(text) ||
         soundCommand(text) ||
+        (config.remembers === true && memoryCommand(text)) ||
         learningCommand(text) ||
         desktopCommand(text) ||
         browserCommand(text) ||
@@ -2944,6 +2991,11 @@ function clientCallbacks(mode) {
       if (sound) {
         request = undefined;
         return Promise.resolve(soundAsk(sound));
+      }
+      const memory = config.remembers === true && memoryCommand(text);
+      if (memory) {
+        request = undefined;
+        return Promise.resolve(memoryAsk(memory));
       }
       const later = laterFor(text);
       if (later) {
@@ -3016,14 +3068,16 @@ function clientCallbacks(mode) {
     done: (message) =>
       message === soundOffer
         ? finish(soundNotice(), "notice")
-        : message.startsWith("Paused · ")
-          ? stop(message)
-          : finish(
-              tr(message),
-              acted && message.length <= 48 && !/[\n?]/.test(message)
-                ? "done"
-                : "reply",
-            ),
+        : message === memoryOffer
+          ? finish(memoryNotice(), "notice")
+          : message.startsWith("Paused · ")
+            ? stop(message)
+            : finish(
+                tr(message),
+                acted && message.length <= 48 && !/[\n?]/.test(message)
+                  ? "done"
+                  : "reply",
+              ),
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     // Speech that didn't sound like it was for Opensky. Nothing ran.
     ignored: (why) =>
@@ -3619,6 +3673,29 @@ ipcMain.on("next", (event, act, updateRequest) => {
   }
   if (waylandOnly) return;
   if (act === "asks:seen") return write({ ...config, asksLess: true });
+  if (act.startsWith("memory:")) {
+    const offer = offeredMemory;
+    offeredMemory = undefined;
+    if (!offer || act === "memory:skip") return;
+    if (act !== (offer.kind === "forget" ? "memory:forget" : "memory:add"))
+      return;
+    // Their instructions may have changed in Settings since the question.
+    const now = config.preferences || "";
+    try {
+      const next =
+        offer.kind === "forget"
+          ? now
+              .split("\n")
+              .filter((line) => !offer.removed.includes(line.trim()))
+              .join("\n")
+          : addNote(now, offer.note);
+      change("preferences", next);
+      end("done", tr(offer.kind === "forget" ? "Forgotten" : "Got it"));
+    } catch (e) {
+      end("note", tr(e.message));
+    }
+    return;
+  }
   const later = /^later:(show|skip):(\d+)$/.exec(act);
   if (later) {
     const job = laterJobs.seen(Number(later[2]));
@@ -3715,6 +3792,15 @@ async function run(input, command) {
   }
   if (browserCommand(input))
     return end("note", tr("Type browser commands in the bar."));
+  const memory =
+    command === undefined && config.remembers === true && memoryCommand(input);
+  if (memory) {
+    request = undefined;
+    const answer = memoryAsk(memory);
+    return answer === memoryOffer
+      ? end("notice", memoryNotice())
+      : end(memory.kind === "list" ? "reply" : "note", answer);
+  }
   const later = command === undefined && laterFor(input);
   if (later) {
     request = undefined;

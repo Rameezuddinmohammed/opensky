@@ -418,6 +418,15 @@ const pages = {
           prefs.comeBack,
           attempt((on) => set("comeBack", on)),
         ),
+      // Off by default. Only what they ask to keep, after a yes each time.
+      toggles(
+        tr("Remember what I ask you to"),
+        tr(
+          "Say “remember that …”, “from now on …” or “forget that …”. Each change waits for your yes and goes into Instructions in Settings. Passwords, codes and card or ID numbers are never kept.",
+        ),
+        prefs.remembers,
+        attempt((on) => set("remembers", on)),
+      ),
       // Their own Claude Code, with their own plan, can use this computer
       // through Opensky. Opensky never sees their Claude sign-in.
       toggles(
