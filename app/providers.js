@@ -289,6 +289,13 @@ function codexModels(data) {
       id: m.model,
       audio: m.inputModalities.includes("audio"),
       preferred: m.isDefault === true,
+      // Reasoning levels the account offers for this model, when it says.
+      efforts: (Array.isArray(m.supportedReasoningEfforts)
+        ? m.supportedReasoningEfforts
+        : []
+      )
+        .map((e) => (typeof e === "string" ? e : e?.reasoningEffort))
+        .filter((e) => ["low", "medium", "high"].includes(e)),
       tiers: (Array.isArray(m.serviceTiers) ? m.serviceTiers : [])
         .filter((t) => ["priority", "ultrafast"].includes(t?.id))
         .map((t) => ({

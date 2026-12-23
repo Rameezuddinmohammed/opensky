@@ -512,6 +512,12 @@ const korean = {
     "꺼짐. Opensky는 Claude 로그인 정보를 보지 않습니다.",
   "Command to add Opensky to Claude Code":
     "Claude Code에 Opensky를 추가하는 명령",
+  "Think harder when a request needs it": "필요할 때 더 깊이 생각하기",
+  "Hard requests get more thinking time from ChatGPT. Up to 10 an hour, and each uses more of your plan.":
+    "어려운 요청은 ChatGPT가 더 오래 생각합니다. 한 시간에 최대 10번이며, 매번 요금제를 더 사용합니다.",
+  "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.":
+    "어려운 요청은 {stronger}에 보냅니다. 한 시간에 최대 10번이며, 매번 비용이 더 듭니다.",
+  "Thinking harder": "더 깊이 생각하는 중",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1392,6 +1398,12 @@ const simplifiedChinese = {
     "已关闭。Opensky 永远不会看到你的 Claude 登录信息。",
   "Command to add Opensky to Claude Code":
     "将 Opensky 添加到 Claude Code 的命令",
+  "Think harder when a request needs it": "需要时多想一想",
+  "Hard requests get more thinking time from ChatGPT. Up to 10 an hour, and each uses more of your plan.":
+    "较难的请求会让 ChatGPT 多思考一会儿。每小时最多 10 次，每次都会多用一些你的套餐额度。",
+  "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.":
+    "较难的请求交给 {stronger}。每小时最多 10 次，每次费用更高。",
+  "Thinking harder": "正在深入思考",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2315,6 +2327,12 @@ const traditionalChinese = {
   "Off. Opensky never sees your Claude sign-in.":
     "已關閉。Opensky 永遠不會看到你的 Claude 登入資訊。",
   "Command to add Opensky to Claude Code": "將 Opensky 加入 Claude Code 的指令",
+  "Think harder when a request needs it": "需要時多想一想",
+  "Hard requests get more thinking time from ChatGPT. Up to 10 an hour, and each uses more of your plan.":
+    "較難的請求會讓 ChatGPT 多思考一會兒。每小時最多 10 次，每次都會多用一些你的方案額度。",
+  "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.":
+    "較難的請求交給 {stronger}。每小時最多 10 次，每次費用更高。",
+  "Thinking harder": "正在深入思考",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

@@ -318,6 +318,22 @@ const pages = {
           prefs.askStronger,
           attempt((on) => set("askStronger", on)),
         ),
+      // Off by default. Plain commands never change; hard ones get more
+      // thought, within an hourly cap, and the bar says so.
+      (chat || stronger) &&
+        toggles(
+          tr("Think harder when a request needs it"),
+          chat
+            ? tr(
+                "Hard requests get more thinking time from ChatGPT. Up to 10 an hour, and each uses more of your plan.",
+              )
+            : tr(
+                "Hard requests go to {stronger}. Up to 10 an hour, and each costs more.",
+                { stronger: modelName(stronger) },
+              ),
+          prefs.thinkHarder,
+          attempt((on) => set("thinkHarder", on)),
+        ),
       // Their own Claude Code, with their own plan, can use this computer
       // through Opensky. Opensky never sees their Claude sign-in.
       toggles(

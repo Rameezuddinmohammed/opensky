@@ -11,6 +11,7 @@ const options = {
   holdToTalk: flag,
   askStronger: flag,
   askEarly: flag,
+  thinkHarder: flag,
   claudeCode: flag,
   slow: flag,
   shareControls: flag,

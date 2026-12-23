@@ -101,6 +101,9 @@ const { desktopTool } = require("./zoom");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive, strongerModel } = require("./ai");
+const { Budget } = require("./effort");
+// Extra thinking across all requests, at most this many an hour.
+const thinking = new Budget({ perHour: 10 });
 const { Hotkey, labels } = require("./hotkey");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
@@ -741,6 +744,7 @@ function change(name, value) {
       "oneWindow",
       "askStronger",
       "askEarly",
+      "thinkHarder",
     ].includes(name)
   )
     stop();
@@ -781,6 +785,7 @@ function settings() {
     holdToTalk: config.holdToTalk === true,
     askStronger: config.askStronger === true,
     askEarly: config.askEarly === true,
+    thinkHarder: config.thinkHarder === true,
     claudeCode: config.claudeCode === true,
     claudeCodeCommand: claudeCodeCommand(),
     // Live services hear everything and decide for themselves.
@@ -1873,6 +1878,7 @@ const steps = {
   "Transcribing locally…": "Working",
   "Looking…": "Looking at your screen",
   "Thinking…": "Thinking",
+  "Thinking harder…": "Thinking harder",
   "Thinking locally…": "Thinking",
   "Checking…": "Checking the result",
   "Connecting to ChatGPT…": "Connecting to ChatGPT",
@@ -2655,6 +2661,12 @@ function clientCallbacks(mode) {
     // Off unless they turn it on, since the stronger model costs more.
     stronger:
       config.askStronger === true
+        ? strongerModel(mode, modelSettings(config, providerEnv)[mode])
+        : null,
+    // Off unless they turn it on. One hourly cap for every connection.
+    thinkHarder: config.thinkHarder === true ? thinking : null,
+    harderModel:
+      config.thinkHarder === true
         ? strongerModel(mode, modelSettings(config, providerEnv)[mode])
         : null,
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),

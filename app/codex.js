@@ -24,6 +24,7 @@ const { Speech, noTranscript } = require("./speech");
 const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
+const { difficulty, pick } = require("./effort");
 
 const homebrew = ["/opt/homebrew/bin", "/usr/local/bin"];
 // Finder's PATH may omit Homebrew even when npm installed the launcher.
@@ -279,6 +280,7 @@ class Subscription {
     if (!model)
       throw Error("Select an available ChatGPT vision model in Settings.");
     this.hasAudio = model.audio;
+    this.efforts = model.efforts;
     // Recheck the live account catalog before requesting higher usage.
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
     // Fast can shorten a direct clip, but still allow a pause for thought.
@@ -394,6 +396,8 @@ class Subscription {
       }
       if (this.closed || g !== this.generation) return;
       audio = null;
+      // A guess was asked at low effort. A request that needs more starts over.
+      if (this.harder(text)) this.dropGuess();
       if (await this.keepGuess(text, early, g)) return;
     }
     const dropped = this.dropped;
@@ -404,7 +408,8 @@ class Subscription {
     const shot = await view.read(() => !this.closed && g === this.generation);
     if (this.closed || g !== this.generation) return;
     const { image: url, hint } = shot;
-    this.status("Thinking…");
+    const effort = this.effortFor(audio ? "" : (note ?? text));
+    this.status(effort === "low" ? "Thinking…" : "Thinking harder…");
     const input = [
       { type: "image", url },
       ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
@@ -415,12 +420,21 @@ class Subscription {
         ? [{ type: "text", text: droppedNote, text_elements: [] }]
         : []),
     ];
-    const { turn } = await this.server.request("turn/start", {
-      threadId: this.threadId,
-      input,
-      effort: "low",
-      ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
-    });
+    const start = (effort) =>
+      this.server.request("turn/start", {
+        threadId: this.threadId,
+        input,
+        effort,
+        ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+      });
+    // A model that turns the higher level down still gets the request.
+    let turn;
+    try {
+      ({ turn } = await start(effort));
+    } catch (e) {
+      if (effort === "low" || this.closed || g !== this.generation) throw e;
+      ({ turn } = await start("low"));
+    }
     if (g !== this.generation || this.closed) {
       this.abort(turn.id);
       return;
@@ -636,6 +650,15 @@ class Subscription {
       this.abort(this.current.id);
       this.current = null;
     }
+  }
+  // Off unless they turn it on. Plain commands always stay at low effort.
+  harder(text) {
+    return Boolean(this.thinkHarder && text && difficulty(text) !== "low");
+  }
+  // The effort for this turn. Each raised turn counts against the hourly cap.
+  effortFor(text) {
+    if (!this.harder(text) || !this.thinkHarder.take()) return "low";
+    return pick(difficulty(text), this.efforts);
   }
   // The final words decide. Same words: carry on from where the guess got.
   async keepGuess(text, early, g) {
