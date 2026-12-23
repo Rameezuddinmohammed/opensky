@@ -316,6 +316,9 @@ class LocalVision {
         !target && conversation(text, this.history, this.preferences);
       // The model should know what already ran while the person was talking.
       if (early && !target && !dialogue) text = earlyNote(early, text);
+      // Off unless they turn it on: “no, I meant …” carries what it corrects.
+      else if (audio && !target && !dialogue)
+        text = this.correct?.(text) ?? text;
       const messages =
         dialogue ||
         (target

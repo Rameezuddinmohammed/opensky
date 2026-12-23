@@ -604,6 +604,9 @@ const korean = {
   "Show the live bar": "라이브 바 표시",
   "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.":
     "Opensky와 말하는 동안 바는 작업 중에도 계속 듣고 있음을 보여 주고, 답을 소리 내어 읽을 때는 그 목소리에 맞춰 움직이며, 멈추지 않고 마이크를 음소거하는 버튼이 있습니다.",
+  "Understand spoken corrections": "말로 하는 정정 이해하기",
+  "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.":
+    "1분 안에 “no, I meant Slack”이나 “actually make it three”라고 말하면 Opensky가 처음부터 다시 하지 않고 방금 요청한 내용을 고칩니다. 지금은 영어만 됩니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1570,6 +1573,9 @@ const simplifiedChinese = {
   "Show the live bar": "显示实时栏",
   "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.":
     "你和 Opensky 说话时，实时栏会在它工作时持续显示它仍在听你说话，朗读回答时随它自己的声音起伏，并提供一个按钮，让你无需停止即可将麦克风静音。",
+  "Understand spoken corrections": "理解口头更正",
+  "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.":
+    "在一分钟内说 “no, I meant Slack” 或 “actually make it three”，Opensky 会修改你刚才的请求，而不是从头开始。目前仅支持英语。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2579,6 +2585,9 @@ const traditionalChinese = {
   "Show the live bar": "顯示即時列",
   "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.":
     "你和 Opensky 說話時，即時列會在它工作時持續顯示它仍在聽你說話，朗讀回答時隨它自己的聲音起伏，並提供一個按鈕，讓你不必停止就能將麥克風靜音。",
+  "Understand spoken corrections": "理解口頭更正",
+  "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.":
+    "在一分鐘內說 “no, I meant Slack” 或 “actually make it three”，Opensky 會修改你剛才的請求，而不是從頭開始。目前僅支援英語。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

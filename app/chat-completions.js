@@ -143,6 +143,8 @@ class ChatCompletions {
           return;
         }
         if (turn.signal.aborted) return;
+        // Off unless they turn it on: “no, I meant …” carries what it corrects.
+        note ??= this.correct?.(text);
         audio = null;
       }
       const dialogue =
