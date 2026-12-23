@@ -43,7 +43,8 @@
     "costs": "node scripts/costs.js",
     "bench:voice": "node scripts/voice-bench.js",
     "bench:rooms": "node scripts/room-check.js",
-    "bench:loop": "node scripts/loop-bench.js"
+    "bench:loop": "node scripts/loop-bench.js",
+    "arena": "node scripts/arena.js"
   },
   "build": {
     "appId": "app.opensky.desktop",
