@@ -504,6 +504,34 @@ const pages = {
         prefs.remembers,
         attempt((on) => set("remembers", on)),
       ),
+      // Off by default. Only the words of the request, on this computer.
+      toggles(
+        tr("Offer to carry on after a restart"),
+        tr(
+          "If Opensky or your computer restarts in the middle of something, the bar asks whether to carry on. Until a request ends, its words are kept on this computer, never passwords, codes or card numbers.",
+        ),
+        prefs.resumeWork,
+        attempt((on) => set("resumeWork", on)),
+      ),
+      // Off by default. Every command waits for a click on Allow.
+      toggles(
+        tr("Let the AI run commands"),
+        tr(
+          "With ChatGPT or an API key, the AI can ask to run a command in {shell} when that's quicker than the screen. You see the exact command and click Allow each time. Voice can't approve it.",
+          { shell: prefs.shell },
+        ),
+        prefs.runCommands,
+        attempt((on) => set("runCommands", on)),
+      ),
+      prefs.guidesFolder &&
+        h(
+          "p.tip",
+          null,
+          tr(
+            "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.",
+            { folder: prefs.guidesFolder },
+          ),
+        ),
       // Their own Claude Code, with their own plan, can use this computer
       // through Opensky. Opensky never sees their Claude sign-in.
       toggles(

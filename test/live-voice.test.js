@@ -580,8 +580,9 @@ test("two-way voice is wired so questions and Stop stay as they are", () => {
     main,
     /if \(reviewing\(\)\) answer\?\.audio\(bytes\);[\s\S]{0,120}else if \(!twoWay\?\.active\) live\?\.audio\(computerSoundMix\.mix\(bytes\)\);/,
   );
-  // Each question pauses what the voice model hears.
-  assert.equal(main.match(/twoWay\?\.pause\(visible\);/g).length, 2);
+  // Each question pauses what the voice model hears: a step, a browser
+  // control and a command.
+  assert.equal(main.match(/twoWay\?\.pause\(visible\);/g).length, 3);
   // Hand-offs run as typed requests, through the same question before acting.
   assert.match(
     main,

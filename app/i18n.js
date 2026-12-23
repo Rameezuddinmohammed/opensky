@@ -665,6 +665,19 @@ const korean = {
     "음성이 켜져 있는 동안 AI가 이 컴퓨터에서 재생되는 동영상, 통화, 게임 소리도 듣습니다. Opensky 자신의 목소리는 제외됩니다. 음성이 꺼져 있으면 아무것도 듣지 않습니다.",
   "No microphone found. Plug one in or choose one in your sound settings. You can still type.":
     "마이크를 찾을 수 없습니다. 마이크를 연결하거나 사운드 설정에서 선택하세요. 입력은 계속할 수 있습니다.",
+  "Step {n} of {total}: {step}": "{total}단계 중 {n}단계: {step}",
+  "Running a command…": "명령을 실행하는 중…",
+  "Paused · The command didn’t run.":
+    "일시 중지됨 · 명령을 실행하지 않았습니다.",
+  "Carry on where you left off?": "하던 일을 계속할까요?",
+  "Offer to carry on after a restart": "다시 시작한 후 계속하도록 제안",
+  "If Opensky or your computer restarts in the middle of something, the bar asks whether to carry on. Until a request ends, its words are kept on this computer, never passwords, codes or card numbers.":
+    "작업 중에 Opensky나 컴퓨터가 다시 시작되면 바가 계속할지 묻습니다. 요청이 끝날 때까지 그 내용이 이 컴퓨터에 보관되며, 비밀번호, 코드, 카드 번호는 보관하지 않습니다.",
+  "Let the AI run commands": "AI가 명령을 실행하도록 허용",
+  "With ChatGPT or an API key, the AI can ask to run a command in {shell} when that's quicker than the screen. You see the exact command and click Allow each time. Voice can't approve it.":
+    "ChatGPT나 API 키를 쓰면 화면보다 빠를 때 AI가 {shell}에서 명령을 실행하자고 요청할 수 있습니다. 매번 정확한 명령을 보고 허용을 클릭합니다. 음성으로는 승인할 수 없습니다.",
+  "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.":
+    "앱 사용법 안내를 {folder}에 SKILL.md 파일로 추가하세요. 작업에 필요할 때 AI가 읽습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1689,6 +1702,18 @@ const simplifiedChinese = {
     "语音开启时，你的 AI 也会听到这台电脑播放的声音，比如视频、通话或游戏。Opensky 自己的声音不包括在内。语音关闭时什么都听不到。",
   "No microphone found. Plug one in or choose one in your sound settings. You can still type.":
     "未找到麦克风。请连接麦克风，或在声音设置中选择一个。你仍然可以输入。",
+  "Step {n} of {total}: {step}": "第 {n} 步，共 {total} 步：{step}",
+  "Running a command…": "正在运行命令…",
+  "Paused · The command didn’t run.": "已暂停 · 命令没有运行。",
+  "Carry on where you left off?": "从上次停下的地方继续吗？",
+  "Offer to carry on after a restart": "重新启动后提议继续",
+  "If Opensky or your computer restarts in the middle of something, the bar asks whether to carry on. Until a request ends, its words are kept on this computer, never passwords, codes or card numbers.":
+    "如果 Opensky 或电脑在做事途中重新启动，栏会问你是否继续。在请求结束前，它的文字保存在这台电脑上，绝不保存密码、验证码或卡号。",
+  "Let the AI run commands": "让 AI 运行命令",
+  "With ChatGPT or an API key, the AI can ask to run a command in {shell} when that's quicker than the screen. You see the exact command and click Allow each time. Voice can't approve it.":
+    "使用 ChatGPT 或 API 密钥时，如果比操作屏幕更快，AI 可以请求在 {shell} 中运行命令。每次你都会看到完整命令并点击“允许”。不能用语音批准。",
+  "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.":
+    "把你自己的应用指南作为 SKILL.md 文件放进 {folder}。任务需要时，AI 会读取。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2756,6 +2781,18 @@ const traditionalChinese = {
     "語音開啟時，你的 AI 也會聽到這台電腦播放的聲音，例如影片、通話或遊戲。Opensky 自己的聲音不包括在內。語音關閉時什麼都聽不到。",
   "No microphone found. Plug one in or choose one in your sound settings. You can still type.":
     "找不到麥克風。請連接麥克風，或在聲音設定中選擇一個。你仍然可以輸入。",
+  "Step {n} of {total}: {step}": "第 {n} 步，共 {total} 步：{step}",
+  "Running a command…": "正在執行命令…",
+  "Paused · The command didn’t run.": "已暫停 · 命令沒有執行。",
+  "Carry on where you left off?": "從上次停下的地方繼續嗎？",
+  "Offer to carry on after a restart": "重新啟動後提議繼續",
+  "If Opensky or your computer restarts in the middle of something, the bar asks whether to carry on. Until a request ends, its words are kept on this computer, never passwords, codes or card numbers.":
+    "如果 Opensky 或電腦在做事途中重新啟動，列會問你是否繼續。在請求結束前，它的文字保存在這台電腦上，絕不保存密碼、驗證碼或卡號。",
+  "Let the AI run commands": "讓 AI 執行命令",
+  "With ChatGPT or an API key, the AI can ask to run a command in {shell} when that's quicker than the screen. You see the exact command and click Allow each time. Voice can't approve it.":
+    "使用 ChatGPT 或 API 金鑰時，如果比操作螢幕更快，AI 可以請求在 {shell} 中執行命令。每次你都會看到完整命令並點擊「允許」。不能用語音核准。",
+  "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.":
+    "把你自己的應用指南作為 SKILL.md 檔案放進 {folder}。任務需要時，AI 會讀取。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

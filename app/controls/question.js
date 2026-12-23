@@ -116,6 +116,9 @@ function question(
   } else if (kind === "run") {
     title = tr("Run this command?");
     details = action === "type" ? effect() : words ? visible(words) : effect();
+    // A command the AI asked to run, in which shell.
+    if (action === "command" && where)
+      details += "\n" + tr("In {app}.", { app: where });
     no = "Don’t run";
   } else if (kind === "move") {
     title = tr("Move or rename this?");
