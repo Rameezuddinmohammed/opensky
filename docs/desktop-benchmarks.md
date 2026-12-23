@@ -13,18 +13,18 @@ On headless Linux use `xvfb-run -a npm run bench:desktop:window`. The first comm
 
 Each case checks the exact controls that came up for review, the sequence of clicks the test app received, its final page and checkbox state, and the reason replay finished or paused. A reported success by itself cannot pass a case. The [test suite](../test/desktop-benchmarks.test.js) runs the in-memory checks and deliberately misdirects a click in a separate test to check the scoring.
 
-| Scenario | Expected result |
-| --- | --- |
-| Advance from Page 1, then try from Page 2 with all tab names still visible | Only the first run clicks **Next**. Both end on Page 2. |
-| Check **Preview**, repeat with missing state, then try a box that ignores input | The box changes once on success. Missing state prevents a click. An ignored click stops the next action even when the screen changes. |
-| Find the last control after 128 others, add a second **Next** at the end, or cut a scan short | The unique last control works. An ambiguous or incomplete list prevents input. |
-| Change the selected page, add a duplicate label, lose access to the tab’s state or switch apps during approval | The original proposal cannot send input. |
-| Decline review, stop, or take control | No input follows the interruption. |
-| A button receives the action but fails to acknowledge it | One click reaches the app and replay pauses. |
-| A delayed action uses a superseded capture with identical pixels | The action stops before review or input. |
-| Replay a learned two-click task after the controls have moved | The saved template has two placeholders. Only **Preview** and **Next** come up for approval and receive input, in that order. |
-| Leave out the second name when running the learned task | Input validation stops the task before the first approval or click. |
-| A second **Next** appears as soon as **Preview** is selected | Only **Preview** is approved and clicked. The new ambiguity stops replay on Page 1. |
+| Scenario                                                                                                       | Expected result                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Advance from Page 1, then try from Page 2 with all tab names still visible                                     | Only the first run clicks **Next**. Both end on Page 2.                                                                               |
+| Check **Preview**, repeat with missing state, then try a box that ignores input                                | The box changes once on success. Missing state prevents a click. An ignored click stops the next action even when the screen changes. |
+| Find the last control after 128 others, add a second **Next** at the end, or cut a scan short                  | The unique last control works. An ambiguous or incomplete list prevents input.                                                        |
+| Change the selected page, add a duplicate label, lose access to the tab’s state or switch apps during approval | The original proposal cannot send input.                                                                                              |
+| Decline review, stop, or take control                                                                          | No input follows the interruption.                                                                                                    |
+| A button receives the action but fails to acknowledge it                                                       | One click reaches the app and replay pauses.                                                                                          |
+| A delayed action uses a superseded capture with identical pixels                                               | The action stops before review or input.                                                                                              |
+| Replay a learned two-click task after the controls have moved                                                  | The saved template has two placeholders. Only **Preview** and **Next** come up for approval and receive input, in that order.         |
+| Leave out the second name when running the learned task                                                        | Input validation stops the task before the first approval or click.                                                                   |
+| A second **Next** appears as soon as **Preview** is selected                                                   | Only **Preview** is approved and clicked. The new ambiguity stops replay on Page 1.                                                   |
 
 The [runner](../scripts/desktop-bench.js) uses the production [workflow parser and replay](../app/workflows.js), [control map](../app/controls/map.js) and [Guard](../app/controls/guard.js). The [test app](../scripts/desktop-bench-fixture.js) supplies synthetic controls, screen changes and outcomes. The runner simulates native accessibility responses, input delivery, approvals and interruptions, with Guard delays disabled. Run the [smoke tests](../scripts/smoke-workflows.js) as well to exercise the app’s command handler. Platform-specific accessibility behavior and provider performance need separate verification.
 
@@ -65,6 +65,8 @@ npm run bench:voice
 The [voice runner](../scripts/voice-bench.js) plays the two recorded commands and made-up voices through the shipped speech code in 20 ms blocks: in a quiet room, over a fan, over music, with a 0.7 s pause in the middle and as 8 s of fast speech that hardly dips. Each case runs twice, once with the voice heard on this computer (a simulated speech server answers 160 ms after it is asked) and once with the voice heard by the AI. A case passes when one request opens, holds every word and ends once. The runner also plays noise alone: steady hiss, loud hiss, typing, a bang and music. Noise passes when it opens no request. Music that is already playing when the microphone opens may open one request that closes within 3 s, and the runner reports that separately.
 
 The summary gives the median time from the last word to the end of the request. It is measured on the simulated clock, so it is the same on every machine. Add `--app ../other-checkout/app` to run the same cases against another version.
+
+With the voice heard on this computer, each case also counts what Ask ChatGPT before you finish talking would do: how many times it would start early, how many of those were dropped because talking went on or the words changed, and, for a try that is used, how much sooner ChatGPT starts than it would at the end of the request. Whole commands end at once and never start early. Those figures are on the simulated clock too; how much sooner ChatGPT answers on a real PC also depends on how fast the speech server and ChatGPT are.
 
 ## Recovering from a model's mistake
 

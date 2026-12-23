@@ -202,6 +202,16 @@ function frameHash(url) {
   return createHash("sha256").update(url).digest("hex");
 }
 
+// Each guess is a ChatGPT turn, so keep them few.
+const maxGuesses = 2;
+const droppedNote =
+  "An earlier message in this conversation came from the first part of what I said and was cancelled. Nothing from it ran. Use only this request.";
+const same = (text) =>
+  String(text)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
 class Subscription {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
@@ -247,6 +257,13 @@ class Subscription {
         },
         earlyHooks(this),
       );
+      // Off unless they turn it on: start ChatGPT on what they've said
+      // when they pause. Nothing it asks to do runs until the words are
+      // final and the same.
+      if (this.askEarly && this.local) {
+        this.speech.guess = (text) => this.guess(text);
+        this.speech.unguess = () => this.dropGuess();
+      }
     }
     this.ready = this.start();
     this.ready.catch((e) => this.fail(e.message));
@@ -312,6 +329,7 @@ class Subscription {
         ? (pending?.controller ?? new AbortController())
         : null;
     if (turnController) this.voiceTurn = turnController;
+    else this.dropGuess();
     if (!this.threadId) this.status("Connecting to ChatGPT…");
     await this.ready;
     if (this.closed || g !== this.generation) return;
@@ -325,9 +343,14 @@ class Subscription {
       );
       if (this.closed || g !== this.generation) return;
       this.voiceTurn = null;
-      if (!text) return noTranscript(this);
+      if (!text) {
+        this.dropGuess();
+        return noTranscript(this);
+      }
       this.partial?.(text);
       if (early) {
+        // A first step already ran, so a guess made without it can't stand.
+        this.dropGuess();
         // The first step already started while the person was talking.
         const settled = await settleEarly(
           early,
@@ -342,6 +365,7 @@ class Subscription {
       }
       const workflow = this.workflow?.(text);
       if (workflow) {
+        this.dropGuess();
         const result = await workflow;
         if (!this.closed && g === this.generation) this.done(result);
         return;
@@ -349,6 +373,7 @@ class Subscription {
       const step = this.shortcuts.match(text, this.language);
       const numbered = this.numbers?.(text);
       if (numbered) {
+        this.dropGuess();
         const result = await numbered;
         if (!this.closed && g === this.generation) this.done(result);
         return;
@@ -356,18 +381,24 @@ class Subscription {
       // Only an exact built-in screenshot command matches here. Keep both the
       // transcript and the image local, with the usual clipboard review.
       if (navigation(step) || step?.action === "copy_region") {
+        this.dropGuess();
         const result = await this.act(validate([step]), true);
         if (this.closed || g !== this.generation) return;
         this.shortcuts.completed(step);
         return this.done(result || "Done · " + text);
       }
       if (this.point && (await this.point(text))) {
+        this.dropGuess();
         if (!this.closed && g === this.generation) this.done("Marked");
         return;
       }
       if (this.closed || g !== this.generation) return;
       audio = null;
+      if (await this.keepGuess(text, early, g)) return;
     }
+    const dropped = this.dropped;
+    this.dropped = false;
+    this.guesses = 0;
     this.status("Looking…");
     const view = new View(this);
     const shot = await view.read(() => !this.closed && g === this.generation);
@@ -380,6 +411,9 @@ class Subscription {
       audio
         ? { type: "audio", url: audio }
         : { type: "text", text: note ?? text, text_elements: [] },
+      ...(dropped
+        ? [{ type: "text", text: droppedNote, text_elements: [] }]
+        : []),
     ];
     const { turn } = await this.server.request("turn/start", {
       threadId: this.threadId,
@@ -400,7 +434,11 @@ class Subscription {
       frameChanged: false,
     };
   }
-  async receive({ id, method, params: p }) {
+  async receive(msg) {
+    // Until the words are final, keep everything ChatGPT sends. Nothing
+    // runs and nothing shows.
+    if (this.current?.guess) return void this.current.queue.push(msg);
+    const { id, method, params: p } = msg;
     const active = this.current;
     if (
       !active ||
@@ -516,13 +554,129 @@ class Subscription {
       this.done(active.reply || "Done");
     }
   }
+  // The person paused. Start on their words with the screen as it is, while
+  // the pause confirms them. Only words that would go to ChatGPT anyway.
+  guess(text) {
+    if (
+      !this.askEarly ||
+      this.closed ||
+      this.current ||
+      this.guessing ||
+      !this.threadId ||
+      (this.guesses ?? 0) >= maxGuesses ||
+      this.local?.(text) ||
+      this.shortcuts.peek(text, this.language) ||
+      complete(text, this.shortcuts, this.language)
+    )
+      return;
+    this.guesses = (this.guesses ?? 0) + 1;
+    const g = this.generation;
+    const guess = { text, generation: g, background: true };
+    this.guessing = guess;
+    guess.started = this.startGuess(guess).catch(() => {
+      if (this.guessing === guess) this.dropGuess();
+    });
+  }
+  async startGuess(guess) {
+    const alive = () =>
+      !this.closed &&
+      this.guessing === guess &&
+      this.generation === guess.generation;
+    // While they're still talking, Stop stays in reach, so the picture
+    // is taken without moving the bar. Later pictures in the turn are the
+    // usual ones.
+    const client = Object.create(this);
+    client.frame = (...args) =>
+      guess.background ? this.frame(true, true) : this.frame(...args);
+    const view = new View(client);
+    const shot = await view.read(alive);
+    if (!alive() || !shot) return;
+    const { image: url, hint } = shot;
+    const { turn } = await this.server.request("turn/start", {
+      threadId: this.threadId,
+      input: [
+        { type: "image", url },
+        ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
+        { type: "text", text: guess.text, text_elements: [] },
+      ],
+      effort: "low",
+      ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+    });
+    if (!alive()) {
+      this.abort(turn.id);
+      return;
+    }
+    this.current = {
+      id: turn.id,
+      reply: "",
+      rounds: 0,
+      view,
+      lastFrame: frameHash(url),
+      frameChanged: false,
+      guess,
+      queue: [],
+    };
+    guess.turn = this.current;
+  }
+  // They went on talking, or the words changed: nothing from the guess runs.
+  dropGuess() {
+    const guess = this.guessing;
+    if (!guess) return;
+    this.guessing = null;
+    this.dropped = true;
+    this.guessesDropped = (this.guessesDropped ?? 0) + 1;
+    if (this.current?.guess === guess) {
+      // Answer what was held, so the turn ends cleanly. None of it ran.
+      for (const { id } of this.current.queue)
+        if (id != null)
+          this.server.send({
+            id,
+            result: { success: false, contentItems: [] },
+          });
+      this.abort(this.current.id);
+      this.current = null;
+    }
+  }
+  // The final words decide. Same words: carry on from where the guess got.
+  async keepGuess(text, early, g) {
+    const guess = this.guessing;
+    if (!guess) return false;
+    await guess.started;
+    if (this.closed || g !== this.generation) return true;
+    if (
+      this.guessing !== guess ||
+      early ||
+      !guess.turn ||
+      this.current !== guess.turn ||
+      same(guess.text) !== same(text)
+    ) {
+      this.dropGuess();
+      return false;
+    }
+    this.guessing = null;
+    this.guesses = 0;
+    this.guessesUsed = (this.guessesUsed ?? 0) + 1;
+    const active = guess.turn;
+    const queue = active.queue;
+    active.guess = null;
+    active.queue = null;
+    guess.background = false;
+    this.status("Thinking…");
+    for (const msg of queue) {
+      if (this.current !== active) break;
+      await this.receive(msg);
+    }
+    return true;
+  }
   abort(turnId) {
     this.server
       .request("turn/interrupt", { threadId: this.threadId, turnId })
       .catch(() => {});
   }
   interrupt() {
+    this.dropGuess();
     this.generation++;
+    this.guesses = 0;
     this.voiceTurn?.abort();
     this.voiceTurn = null;
     this.speech.reset();
@@ -532,6 +686,7 @@ class Subscription {
   }
   close() {
     this.closed = true;
+    this.guessing = null;
     this.generation++;
     this.voiceTurn?.abort();
     this.voiceTurn = null;
