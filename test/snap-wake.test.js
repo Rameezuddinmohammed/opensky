@@ -168,3 +168,31 @@ test("the setting is off unless chosen, and takes only known sounds", () => {
   // A template can't be written from a window.
   assert.throws(() => setOption({}, "soundTemplate", { kind: "tone" }));
 });
+
+test("a snap made by a key or mouse button going down is ignored", () => {
+  const { fromInput } = require("../app/sound-wake");
+  assert.ok(fromInput(400, 420));
+  assert.ok(fromInput(400, 300));
+  assert.ok(!fromInput(400, 50), "pressed after the sound");
+  assert.ok(!fromInput(400, 3000), "pressed long before");
+  assert.ok(!fromInput(400, null), "the computer doesn't say");
+  const [name, x] = samples.wanted.snap[0];
+  const peak = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  const onset = x.findIndex((v) => Math.abs(v) > peak * 0.1);
+  const onsetMs = (onset / samples.rate) * 1000;
+  const run = (lag) => {
+    let ear;
+    ear = new SoundWake({
+      rate: samples.rate,
+      sound: "snap",
+      // A key that went down `lag` ms before the sound began.
+      pressedAgo: () =>
+        lag === null ? null : ear.sounds.time * 20 - onsetMs + lag,
+    });
+    return times(ear, x);
+  };
+  assert.equal(run(null), 1, name);
+  assert.equal(run(30), 0, "the key made the sound");
+  assert.equal(run(2000), 1, "a key pressed two seconds earlier");
+  assert.equal(run(-600), 1, "a key pressed after the snap");
+});
