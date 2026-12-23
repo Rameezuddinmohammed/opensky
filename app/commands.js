@@ -358,6 +358,12 @@ class UnsupportedCommand extends Error {
 
 // Only a client with the person's permission and a one-use observation can
 // resolve a reference. Raw references must never reach the input executor.
+// A click by name can follow a step that changes the screen. Opensky looks
+// again itself and finds the control, so it needs the same one-use binding.
+const namedClick = "click_name";
+const supportsNamed = (client) =>
+  client?.namedClicks === true && typeof client.bind === "function";
+const namesControl = (s) => s?.action === namedClick;
 const supportsReferences = (client) =>
   client?.controlRefs === true &&
   typeof client.observe === "function" &&
@@ -382,14 +388,22 @@ function referenceStep(steps) {
   return step;
 }
 function modelSteps(steps, client, binding) {
+  if (
+    Array.isArray(steps) &&
+    steps.some(namesControl) &&
+    (!supportsNamed(client) || typeof binding !== "function")
+  )
+    throw Error("Unsupported action");
   if (!referenceStep(steps)) return validateModel(steps);
   if (!supportsReferences(client) || typeof binding !== "function")
     throw Error("Unsupported action");
   return steps;
 }
+const namedInstructions = ` After a step that changes the screen, you can keep going in the same call with ${namedClick} and the exact visible name of the button, menu item, tab or link you expect next in text, with no coordinates. Opensky clicks it only if exactly one visible control in the front window has that name within 3 seconds. Otherwise it stops and shows you the new screen. Use x and y only for targets in the current image.`;
 function modelTool(client, zoomInstructions = "") {
   const refs = supportsReferences(client);
-  if (!refs && !zoomInstructions) return tool;
+  const named = supportsNamed(client);
+  if (!refs && !named && !zoomInstructions) return tool;
   const { steps } = tool.parameters.properties;
   const { action } = steps.items.properties;
   const properties = {
@@ -397,6 +411,7 @@ function modelTool(client, zoomInstructions = "") {
     action: { ...action, enum: [...action.enum] },
   };
   if (zoomInstructions) properties.action.enum.push("zoom");
+  if (named) properties.action.enum.push(namedClick);
   if (refs) {
     properties.action.enum.push("click_control");
     properties.ref = {
@@ -407,7 +422,8 @@ function modelTool(client, zoomInstructions = "") {
   }
   return {
     ...tool,
-    description: tool.description + zoomInstructions,
+    description:
+      tool.description + (named ? namedInstructions : "") + zoomInstructions,
     parameters: {
       ...tool.parameters,
       properties: {
@@ -420,6 +436,19 @@ function validate(steps) {
   if (!Array.isArray(steps) || !steps.length || steps.length > maxSteps)
     throw new InvalidStepCount(`Expected 1–${maxSteps} actions`);
   for (const s of steps) {
+    if (namesControl(s)) {
+      // Only a name. The executor must look it up on a fresh screen.
+      if (
+        typeof s.text !== "string" ||
+        !s.text.trim() ||
+        s.text.length > 200 ||
+        ["x", "y", "w", "h", "dy", "ref", "seconds"].some((k) =>
+          Object.hasOwn(s, k),
+        )
+      )
+        throw Error("Invalid control name");
+      continue;
+    }
     if (!s || usesReference(s) || !actions.includes(s.action))
       throw Error("Unsupported action");
     const { action: a, x, y, w, h } = s;
@@ -492,6 +521,9 @@ module.exports = {
   openHint,
   shortcutHint,
   supportsReferences,
+  supportsNamed,
+  namesControl,
+  namedClick,
   usesReference,
   referenceStep,
   modelSteps,

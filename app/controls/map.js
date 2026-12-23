@@ -180,6 +180,24 @@ function findLabel(items, { label, button }) {
   });
   return matches.length === 1 ? matches[0] : null;
 }
+// The name an AI read off the screen, compared loosely only where pictures and
+// accessibility names differ: case, spacing, a trailing colon or ellipsis.
+function plainName(text) {
+  return String(text)
+    .toLowerCase()
+    .replace(/\u2026/g, "...")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s*(?:\.\.\.|:)$/, "")
+    .trim();
+}
+// Exactly one visible control with this name, or nothing.
+function findNamed(items, text) {
+  const query = plainName(text);
+  if (!query) return null;
+  const matches = items.filter(({ name }) => name && plainName(name) === query);
+  return matches.length === 1 ? matches[0] : null;
+}
 module.exports = {
   clickPatch,
   controlMap,
@@ -189,5 +207,7 @@ module.exports = {
   hit,
   pointTarget,
   findLabel,
+  findNamed,
+  plainName,
   cleanName,
 };
