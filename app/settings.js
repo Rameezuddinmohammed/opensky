@@ -427,6 +427,16 @@ const pages = {
         prefs.talkBack,
         attempt((on) => set("talkBack", on)),
       ),
+      // Off by default. Only words turned into text on this computer.
+      prefs.hears === "here" &&
+        toggles(
+          tr("Understand spoken corrections"),
+          tr(
+            "Say “no, I meant Slack” or “actually make it three” within a minute, and Opensky fixes what you just asked instead of starting over. English for now.",
+          ),
+          prefs.corrections,
+          attempt((on) => set("corrections", on)),
+        ),
       // Off by default. Only changes what the bar shows during a voice request.
       toggles(
         tr("Show the live bar"),

@@ -404,6 +404,8 @@ class Subscription {
         return;
       }
       if (this.closed || g !== this.generation) return;
+      // Off unless they turn it on: “no, I meant …” carries what it corrects.
+      note ??= this.correct?.(text);
       audio = null;
       // A guess was asked at low effort. A request that needs more starts over.
       if (this.harder(text)) this.dropGuess();

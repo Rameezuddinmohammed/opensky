@@ -106,6 +106,7 @@ const { addressed, kind } = require("./addressed");
 const { laterAsk, Later } = require("./later");
 const { memoryCommand, addNote, forgetNote } = require("./memory");
 const { Sentences, echo, talkOver } = require("./talk-back");
+const { Corrections } = require("./repair");
 const {
   SoundWake,
   SoundTeacher,
@@ -335,6 +336,9 @@ const trace = (text, values) => {
 // a retry must never turn it into a plain click or a request to the AI.
 let request,
   acted = false;
+// The last spoken request, for “no, I meant …”. Only kept in memory.
+const corrections = new Corrections();
+let corrected = null;
 function rememberRequest(text) {
   request = {
     text,
@@ -815,6 +819,7 @@ function settings() {
     remembers: config.remembers === true,
     talkBack: config.talkBack === true,
     liveBar: config.liveBar === true,
+    corrections: config.corrections === true,
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
       "chatgpt",
@@ -3062,8 +3067,17 @@ function clientCallbacks(mode) {
       rememberRequest(text);
       acted = false;
       hush();
+      // Off unless they turn it on. Join a spoken correction to the request
+      // it changes, before this one becomes the last request.
+      corrected =
+        config.corrections === true
+          ? { text, note: corrections.note(text) }
+          : null;
+      if (corrected) corrections.remember(text, !!corrected.note);
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
+    correct: (text) =>
+      corrected?.text === text ? corrected.note || undefined : undefined,
     controlRefs: config.shareControls === true,
     // One window only rejects a click by name, so don't offer it there.
     namedClicks: config.oneWindow !== true,
