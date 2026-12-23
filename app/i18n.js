@@ -499,6 +499,9 @@ const korean = {
     "말하는 동안 음성과 화면이 {service}(으)로 전송됩니다",
   "Follows along as you talk. Costs more.":
     "말하는 동안 계속 따라갑니다. 비용이 더 듭니다.",
+  "Ask {model} when stuck": "막히면 {model}에게 묻기",
+  "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.":
+    "{model}이(가) 한 단계를 두 번 연속 제대로 하지 못하면 같은 화면에서 {stronger}이(가) 한 번 시도합니다. 비용이 더 듭니다.",
   "Looking…": "찾는 중…",
   "Search models": "모델 검색",
   "Nothing found. Try another name.":
@@ -1361,6 +1364,9 @@ const simplifiedChinese = {
   "Your voice and screen go to {service} while you talk":
     "说话时，你的声音和屏幕会发送给 {service}",
   "Follows along as you talk. Costs more.": "在你说话时实时跟进。费用更高。",
+  "Ask {model} when stuck": "卡住时询问 {model}",
+  "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.":
+    "如果 {model} 连续两次都没把某一步做对，{stronger} 会在同一画面上尝试一次。费用更高。",
   "Search models": "搜索模型",
   "Nothing found. Try another name.": "未找到。请尝试其他名称。",
   "Nothing found. Only models that can see are listed.":
@@ -2267,6 +2273,9 @@ const traditionalChinese = {
   "Your voice and screen go to {service} while you talk":
     "說話時，你的聲音和螢幕會傳送給 {service}",
   "Follows along as you talk. Costs more.": "在你說話時同步跟上，費用較高。",
+  "Ask {model} when stuck": "卡住時詢問 {model}",
+  "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.":
+    "如果 {model} 連續兩次都沒把某一步做對，{stronger} 會在同一畫面上嘗試一次。費用較高。",
   "Search models": "搜尋模型",
   "Nothing found. Try another name.": "找不到。請試試其他名稱。",
   "Nothing found. Only models that can see are listed.":

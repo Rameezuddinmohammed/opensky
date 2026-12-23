@@ -13,6 +13,7 @@ const services = [
         id: "gpt-6.1-terra",
         name: "GPT-6.1 Terra",
         detail: "Sees your screen well. Billed separately from ChatGPT.",
+        stronger: "gpt-6.2-sol",
       },
       {
         connection: "openai",
@@ -135,6 +136,7 @@ const services = [
         id: "claude-haiku-5-5",
         name: "Claude Haiku 5.5",
         detail: "Anthropic’s small, quick model.",
+        stronger: "claude-sonnet-5-6",
       },
       {
         connection: "anthropic",
@@ -213,6 +215,17 @@ const known = [
 const modelName = (id) => known.find((m) => m.id === id)?.name || id || "";
 const isLive = (connection) =>
   ["api", "gemini", "routerlive", "minicpm"].includes(connection);
+// The listed model of the same service that takes over once when this one
+// can't get a step right twice. Only where both are listed together.
+function strongerModel(connection, model) {
+  const models = serviceFor(connection)?.models || [];
+  const id = models.find(
+    (m) => m.connection === connection && m.id === model,
+  )?.stronger;
+  return models.some((m) => m.connection === connection && m.id === id)
+    ? id
+    : null;
+}
 // A live model next to one that keeps speech here, for the same key.
 function livePair(connection) {
   const models = serviceFor(connection)?.models || [];
@@ -231,4 +244,5 @@ if (typeof module !== "undefined")
     modelName,
     isLive,
     livePair,
+    strongerModel,
   };

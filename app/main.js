@@ -93,7 +93,7 @@ const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
-const { serviceName, isLive } = require("./ai");
+const { serviceName, isLive, strongerModel } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
@@ -731,6 +731,7 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
+      "askStronger",
     ].includes(name)
   )
     stop();
@@ -769,6 +770,7 @@ function settings() {
     preferences: config.preferences || "",
     slow: !!config.slow,
     holdToTalk: config.holdToTalk === true,
+    askStronger: config.askStronger === true,
     // Live services hear everything and decide for themselves.
     holdToTalkWorks: process.platform === "win32" && !isLive(connection),
     reviewMode: reviewMode(),
@@ -2502,6 +2504,11 @@ function connect() {
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
+    // Off unless they turn it on, since the stronger model costs more.
+    stronger:
+      config.askStronger === true
+        ? strongerModel(mode, modelSettings(config, providerEnv)[mode])
+        : null,
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
     speed: config.speed,

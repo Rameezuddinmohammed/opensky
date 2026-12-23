@@ -250,6 +250,7 @@ const pages = {
         detail: tr("The one you chose"),
       });
     const pair = livePair(prefs.provider);
+    const stronger = strongerModel(prefs.provider, prefs.model);
     const live = isLive(prefs.provider);
     const name = tr(serviceName(prefs.provider));
     return [
@@ -306,6 +307,16 @@ const pages = {
             const next = on ? pair.live : pair.quiet;
             return connect(next.connection, next.id);
           }),
+        ),
+      stronger &&
+        toggles(
+          tr("Ask {model} when stuck", { model: modelName(stronger) }),
+          tr(
+            "If {model} can’t get a step right twice, {stronger} tries once on the same screen. Costs more.",
+            { model: modelName(prefs.model), stronger: modelName(stronger) },
+          ),
+          prefs.askStronger,
+          attempt((on) => set("askStronger", on)),
         ),
     ];
   },

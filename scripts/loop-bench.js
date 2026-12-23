@@ -57,8 +57,9 @@ const mistakes = {
 
 // The task: scroll three times, then say it's done. `slip` is a mistake the
 // model makes at `round`; `again` makes it repeat the mistake once more.
-async function run({ slip, round = 1, again = false }) {
+async function run({ slip, round = 1, again = false, stronger }) {
   const bodies = [];
+  const models = [];
   const actions = [];
   const answers = [];
   const errors = [];
@@ -70,6 +71,7 @@ async function run({ slip, round = 1, again = false }) {
     {
       baseUrl: "http://127.0.0.1:8081/v1",
       model: "vision/model",
+      stronger,
       preferences: "",
       arm() {},
       cancel() {},
@@ -85,6 +87,7 @@ async function run({ slip, round = 1, again = false }) {
     },
     async (_, init) => {
       bodies.push(init.body.length);
+      models.push(JSON.parse(init.body).model);
       const n = bodies.length;
       let message;
       if (slip && scrolls === round - 1 && slips < (again ? 2 : 1)) {
@@ -108,6 +111,7 @@ async function run({ slip, round = 1, again = false }) {
   return {
     finished: errors.length === 0 && answers.at(-1) === "Done" && scrolls === 3,
     requests: bodies.length,
+    strongerRequests: models.filter((m) => m === stronger).length,
     wasted: bodies.length - 4,
     wrongActions: actions.filter(
       (a) => JSON.stringify(a) !== JSON.stringify([step]),
@@ -126,6 +130,13 @@ const cases = [
     round: 2,
     again: true,
     expect: "pause",
+  },
+  {
+    name: "the same mistake twice, with a stronger model to ask",
+    slip: "too many steps",
+    round: 2,
+    again: true,
+    stronger: "stronger/model",
   },
 ];
 

@@ -157,13 +157,23 @@ class ChatCompletions {
         : { type: "text", text: note ?? text };
       const seen = new Set();
       const view = new View(this);
-      let box, correctionRound;
+      let box, correctionRound, strongRound;
       // One fresh try per request when the reply can't run. Nothing from
-      // the rejected reply runs, and the same screen is used again.
+      // the rejected reply runs, and the same screen is used again. If the
+      // fresh try fails too and they chose a stronger model for this, it
+      // gets one try of its own on that screen, and the next round goes
+      // back to their model.
       const retry = (i, fix) => {
-        if (dialogue || correctionRound !== undefined || !fix) return false;
-        correctionRound = i + 1;
-        messages.at(-1).content.push({
+        if (dialogue || !fix) return false;
+        const stronger =
+          this.stronger && this.stronger !== this.model && this.stronger;
+        if (correctionRound === undefined) correctionRound = i + 1;
+        else if (stronger && strongRound === undefined && i === correctionRound)
+          strongRound = correctionRound = i + 1;
+        else return false;
+        const content = messages.at(-1).content;
+        if (content.at(-1)?.text?.startsWith("Nothing ran")) content.pop();
+        content.push({
           type: "text",
           text:
             "Nothing ran in your last reply. Do not repeat earlier actions. " +
@@ -206,7 +216,13 @@ class ChatCompletions {
             "Content-Type": "application/json",
             ...this.constructor.headers,
           },
-          body: JSON.stringify(this.payload(messages, dialogue)),
+          body: JSON.stringify(
+            i === strongRound
+              ? this.withModel(this.stronger, () =>
+                  this.payload(messages, dialogue),
+                )
+              : this.payload(messages, dialogue),
+          ),
         }).catch((e) => {
           throw Error(this.failure(e));
         });
@@ -310,6 +326,16 @@ class ChatCompletions {
           ? this.failure(e)
           : e.message,
       );
+    }
+  }
+  // Builds one request for another model without changing theirs.
+  withModel(model, build) {
+    const own = this.model;
+    this.model = model;
+    try {
+      return build();
+    } finally {
+      this.model = own;
     }
   }
   // Services with another request format replace these three.
