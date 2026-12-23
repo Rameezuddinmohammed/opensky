@@ -499,6 +499,19 @@ const korean = {
     "말하는 동안 음성과 화면이 {service}(으)로 전송됩니다",
   "Follows along as you talk. Costs more.":
     "말하는 동안 계속 따라갑니다. 비용이 더 듭니다.",
+  "Claude Code finished": "Claude Code 작업 완료",
+  "Claude Code is using this computer": "Claude Code가 이 컴퓨터를 사용하는 중",
+  "Claude Code is looking…": "Claude Code가 보는 중…",
+  "Claude Code is acting…": "Claude Code가 실행하는 중…",
+  "Claude Code is thinking…": "Claude Code가 생각하는 중…",
+  "Let Claude Code use this computer":
+    "Claude Code가 이 컴퓨터를 사용하도록 허용",
+  "Your own Claude Code can look and act here, with the same reviews and Stop. Add Opensky to Claude Code once with this command.":
+    "내 Claude Code가 같은 검토와 중지 기능으로 여기서 보고 실행할 수 있습니다. 이 명령으로 Claude Code에 Opensky를 한 번 추가하세요.",
+  "Off. Opensky never sees your Claude sign-in.":
+    "꺼짐. Opensky는 Claude 로그인 정보를 보지 않습니다.",
+  "Command to add Opensky to Claude Code":
+    "Claude Code에 Opensky를 추가하는 명령",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1367,6 +1380,18 @@ const simplifiedChinese = {
   "Your voice and screen go to {service} while you talk":
     "说话时，你的声音和屏幕会发送给 {service}",
   "Follows along as you talk. Costs more.": "在你说话时实时跟进。费用更高。",
+  "Claude Code finished": "Claude Code 已完成",
+  "Claude Code is using this computer": "Claude Code 正在使用这台电脑",
+  "Claude Code is looking…": "Claude Code 正在查看…",
+  "Claude Code is acting…": "Claude Code 正在操作…",
+  "Claude Code is thinking…": "Claude Code 正在思考…",
+  "Let Claude Code use this computer": "允许 Claude Code 使用这台电脑",
+  "Your own Claude Code can look and act here, with the same reviews and Stop. Add Opensky to Claude Code once with this command.":
+    "你自己的 Claude Code 可以在这里查看和操作，审核和停止方式不变。用这条命令把 Opensky 添加到 Claude Code 一次即可。",
+  "Off. Opensky never sees your Claude sign-in.":
+    "已关闭。Opensky 永远不会看到你的 Claude 登录信息。",
+  "Command to add Opensky to Claude Code":
+    "将 Opensky 添加到 Claude Code 的命令",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2279,6 +2304,17 @@ const traditionalChinese = {
   "Your voice and screen go to {service} while you talk":
     "說話時，你的聲音和螢幕會傳送給 {service}",
   "Follows along as you talk. Costs more.": "在你說話時同步跟上，費用較高。",
+  "Claude Code finished": "Claude Code 已完成",
+  "Claude Code is using this computer": "Claude Code 正在使用這台電腦",
+  "Claude Code is looking…": "Claude Code 正在查看…",
+  "Claude Code is acting…": "Claude Code 正在操作…",
+  "Claude Code is thinking…": "Claude Code 正在思考…",
+  "Let Claude Code use this computer": "允許 Claude Code 使用這台電腦",
+  "Your own Claude Code can look and act here, with the same reviews and Stop. Add Opensky to Claude Code once with this command.":
+    "你自己的 Claude Code 可以在這裡查看和操作，審核和停止方式不變。用這條指令把 Opensky 加入 Claude Code 一次即可。",
+  "Off. Opensky never sees your Claude sign-in.":
+    "已關閉。Opensky 永遠不會看到你的 Claude 登入資訊。",
+  "Command to add Opensky to Claude Code": "將 Opensky 加入 Claude Code 的指令",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

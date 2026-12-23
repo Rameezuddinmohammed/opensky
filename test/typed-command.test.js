@@ -150,6 +150,9 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
         fakeBar.observe = (frame)=>guard.observe(frame,true);
         fakeBar.take = media;
       }
+      fakeBar.agentCall = agentCall;
+      fakeBar.useClaudeCode = (on) => { config = { ...config, claudeCode: on }; };
+      fakeBar.isBusy = () => busy;
       fakeBar.uncertain = () => {
         guard.unverified = true;
         guard.reason = "scroll";
@@ -963,3 +966,142 @@ for (const platform of ["darwin", "win32", "linux"]) {
     },
   );
 }
+
+const picture = (n) =>
+  "data:image/jpeg;base64," + Buffer.from("frame " + n).toString("base64");
+test("Claude Code uses the same pictures, checks and Stop, and only when it's on", async (t) => {
+  // The review checks read pictures with this test's image stub.
+  const review = require.resolve("../app/controls/review");
+  const cached = require.cache[review];
+  delete require.cache[review];
+  t.after(() => {
+    if (cached) require.cache[review] = cached;
+  });
+  const scrolls = [];
+  let frames = 0;
+  const command = loadCommand(
+    t,
+    class {
+      constructor() {
+        assert.fail("Claude Code needs no AI connection of Opensky's");
+      }
+    },
+    { typing: () => false, scroll: (dy) => scrolls.push(dy) },
+    () => ({ x: 100, y: 100 }),
+    {
+      platform: "linux",
+      access: { close() {}, run: async () => null },
+      // Each picture shows the same page moved up a little, as after a scroll.
+      nativeImage: {
+        createFromDataURL: (url) => {
+          const n = Number(
+            Buffer.from(url.split(",")[1], "base64").toString().split(" ")[1],
+          );
+          return {
+            isEmpty: () => false,
+            getSize: () => ({ width: 128, height: 128 }),
+            toBitmap: () => {
+              const pixels = Buffer.alloc(128 * 128 * 4);
+              for (let y = 0; y < 128; y++)
+                pixels.fill(
+                  Math.abs(Math.floor(Math.sin((y + n * 17) * 45) * 100000)) %
+                    230,
+                  y * 512,
+                  (y + 1) * 512,
+                );
+              return pixels;
+            },
+          };
+        },
+      },
+      media: () => {
+        frames++;
+        return picture(frames);
+      },
+    },
+  );
+  t.after(command.stop);
+  const bar = command.bar;
+  const call = (method, params, connection) =>
+    bar.agentCall(method, params, connection);
+  const first = {};
+  await assert.rejects(call("look", {}, first), /is off in Opensky/);
+  assert.equal(frames, 0);
+  bar.useClaudeCode(true);
+  // Steps need a picture first.
+  await assert.rejects(
+    call(
+      "act",
+      { steps: [{ action: "scroll", dy: 600, effect: "none" }] },
+      first,
+    ),
+    /Look at the screen first/,
+  );
+  const look = await call("look", {}, first);
+  assert.equal(look.image, picture(1));
+  assert.equal(bar.isBusy(), true);
+  // Another connection waits for this one.
+  await assert.rejects(call("look", {}, {}), /busy/);
+  const after = await call(
+    "act",
+    { steps: [{ action: "scroll", dy: 600, effect: "none" }] },
+    first,
+  );
+  assert.deepEqual(scrolls, [600]);
+  assert.equal(after.image, picture(frames));
+  assert.notEqual(after.image, look.image);
+  // Stop wins, and this connection stays stopped until the person allows it.
+  command.stop();
+  assert.equal(bar.isBusy(), false);
+  const seen = frames;
+  await assert.rejects(call("look", {}, first), /stopped Opensky/);
+  assert.equal(frames, seen);
+  // A new connection, after the person reconnects, can start again.
+  const second = {};
+  assert.equal((await call("look", {}, second)).image, picture(seen + 1));
+  // Turning it off ends it.
+  bar.useClaudeCode(false);
+  await assert.rejects(call("look", {}, second), /is off in Opensky/);
+});
+
+test("a step Claude Code marks as sending waits for the person, like any other", async (t) => {
+  const presses = [];
+  const asked = [];
+  const command = loadCommand(
+    t,
+    class {
+      constructor() {
+        assert.fail("no AI connection");
+      }
+    },
+    {
+      typing: () => false,
+      active: () => "editor",
+      press: (key) => presses.push(key),
+    },
+    () => ({ x: 100, y: 100 }),
+    {
+      platform: "linux",
+      access: { close() {}, run: async () => null },
+      approve: async (proposal) => {
+        asked.push(proposal);
+        return false;
+      },
+      media: () => picture(1),
+    },
+  );
+  t.after(command.stop);
+  const bar = command.bar;
+  bar.useClaudeCode(true);
+  const connection = {};
+  await bar.agentCall("look", {}, connection);
+  await assert.rejects(
+    bar.agentCall(
+      "act",
+      { steps: [{ action: "press", text: "enter", effect: "send" }] },
+      connection,
+    ),
+  );
+  assert.equal(asked.length, 1);
+  assert.deepEqual(presses, []);
+});

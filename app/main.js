@@ -91,6 +91,13 @@ const {
 } = require("./window-only");
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
+const {
+  startBridge,
+  AgentSession,
+  agentTools,
+  defaultUserData,
+} = require("./bridge");
+const { desktopTool } = require("./zoom");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
 const { serviceName, isLive, strongerModel } = require("./ai");
@@ -721,6 +728,7 @@ function change(name, value) {
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
+  if (name === "claudeCode") claudeBridge(value);
   // These shape a session, so the next request starts a new one.
   if (
     [
@@ -773,6 +781,8 @@ function settings() {
     holdToTalk: config.holdToTalk === true,
     askStronger: config.askStronger === true,
     askEarly: config.askEarly === true,
+    claudeCode: config.claudeCode === true,
+    claudeCodeCommand: claudeCodeCommand(),
     // Live services hear everything and decide for themselves.
     holdToTalkWorks: process.platform === "win32" && !isLive(connection),
     reviewMode: reviewMode(),
@@ -1482,6 +1492,8 @@ function cancel({ keepWarm = true } = {}) {
 }
 function stop(message = "") {
   const blocked = message && guard.blocked && guard.reason;
+  // Claude Code waits for the person before it may go on.
+  stopAgent();
   windowOnly.clear();
   candidate = undefined;
   forgetLesson();
@@ -2492,6 +2504,140 @@ function connect() {
     anthropic: Anthropic,
     custom: CustomGateway,
   }[mode];
+  return (live = new Client(key, clientCallbacks(mode)));
+}
+// What every AI client gets from the app: pictures, checks, actions and the
+// bar. Claude Code gets the same through the bridge.
+// Let the person's own Claude Code use this computer through Opensky. Off
+// until they turn it on. Opensky never reads or passes a Claude sign-in and
+// never starts Claude Code: Claude Code starts the tool server and asks here
+// over a local pipe. Every step goes through the same checks, reviews and
+// Stop as any other request.
+let bridge, agent;
+const agentStopped =
+  "The person stopped Opensky. Don’t try again until they ask you to. They can reconnect Opensky in Claude Code with /mcp.";
+const agentBusy =
+  "Opensky is busy with another request. Try again when it’s done.";
+function claudeBridge(on) {
+  stopAgent();
+  bridge?.close();
+  bridge = null;
+  if (!on || waylandOnly) return;
+  try {
+    const opened = startBridge({
+      userData: app.getPath("userData"),
+      handle: agentCall,
+    });
+    bridge = opened;
+    opened.listening.catch(() => {
+      opened.close();
+      if (bridge === opened) bridge = null;
+    });
+  } catch {
+    bridge = null;
+  }
+}
+// The exact command that adds Opensky to Claude Code, for this install.
+function claudeCodeCommand() {
+  const server = path.join(app.getAppPath(), "app", "mcp", "server.js");
+  const userData = app.getPath("userData");
+  const env = [
+    app.isPackaged && "--env ELECTRON_RUN_AS_NODE=1",
+    userData !== defaultUserData() && `--env "OPENSKY_USER_DATA=${userData}"`,
+  ].filter(Boolean);
+  return [
+    "claude mcp add opensky --scope user",
+    ...env,
+    "--",
+    app.isPackaged ? `"${process.execPath}"` : "node",
+    `"${server}"`,
+  ].join(" ");
+}
+function stopAgent() {
+  if (!agent) return;
+  agent.connection.stopped = true;
+  clearTimeout(agent.idle);
+  agent = null;
+}
+function endAgent(current) {
+  if (agent !== current) return;
+  clearTimeout(current.idle);
+  agent = null;
+  finish(tr("Claude Code finished"), "done");
+}
+async function agentCall(method, params, connection) {
+  if (config.claudeCode !== true)
+    throw Error("“Let Claude Code use this computer” is off in Opensky.");
+  // Anything else the person did, Stop included, ends Claude Code's turn.
+  if (agent && epoch !== agent.epoch) stopAgent();
+  if (connection.stopped) throw Error(agentStopped);
+  if (method === "tools")
+    return { tools: agentTools(desktopTool(clientCallbacks("claudecode"))) };
+  if (method !== "look" && method !== "act") throw Error("Unknown request.");
+  if (agent && agent.connection !== connection) throw Error(agentBusy);
+  if (!agent) {
+    if (
+      busy ||
+      voice ||
+      reviewing() ||
+      executing !== undefined ||
+      lesson ||
+      numbers.active ||
+      windowOnly.active
+    )
+      throw Error(agentBusy);
+    request = null;
+    acted = false;
+    driver.beginInput?.();
+    const client = clientCallbacks("claudecode");
+    agent = { connection, client, session: new AgentSession(client) };
+    client.status(tr("Claude Code is using this computer"));
+    agent.epoch = epoch;
+    const current = agent;
+    connection.onClose = () => endAgent(current);
+  }
+  const current = agent;
+  clearTimeout(current.idle);
+  const alive = () => agent === current && epoch === current.epoch;
+  // Done after a quiet half minute, so the bar doesn't stay busy.
+  const rest = () =>
+    (current.idle = setTimeout(() => endAgent(current), 30000));
+  try {
+    current.client.status(
+      method === "look"
+        ? tr("Claude Code is looking…")
+        : tr("Claude Code is acting…"),
+    );
+    const shot =
+      method === "look"
+        ? await current.session.look(alive)
+        : await current.session.act(params?.steps, alive);
+    if (!alive()) throw Error("Stopped");
+    current.client.status(tr("Claude Code is thinking…"));
+    rest();
+    return {
+      image: shot.image,
+      hint: [shot.prompt, shot.hint].filter(Boolean).join("\n"),
+      result: shot.result,
+    };
+  } catch (error) {
+    if (!alive()) {
+      if (agent === current) stopAgent();
+      connection.stopped = true;
+      throw Error(agentStopped);
+    }
+    // Paused by the checks, or the person took over: the person decides.
+    if (String(error?.message).startsWith("Paused")) {
+      stop(error.message);
+      connection.stopped = true;
+      throw Error(agentStopped);
+    }
+    // Steps the checks turned down before anything ran. It can look again.
+    rest();
+    throw error;
+  }
+}
+function clientCallbacks(mode) {
   let settled;
   // Only when a request is on its way. While somebody is still talking, the
   // bar stays, with Stop in reach.
@@ -2501,7 +2647,7 @@ function connect() {
       settled = delay(55);
     }
   }
-  return (live = new Client(key, {
+  return {
     prepare,
     tr: trace,
     provider: mode,
@@ -2686,7 +2832,7 @@ function connect() {
         : "";
     },
     arm,
-  }));
+  };
 }
 ipcMain.handle("settings", (event) => {
   if (ours(event)) return settings();
@@ -3408,6 +3554,7 @@ function windowFor(file, options) {
   return win;
 }
 function cleanup() {
+  claudeBridge(false);
   visibility?.cancelFocus?.();
   browser.close();
   numbers.clear();
@@ -3471,6 +3618,7 @@ else
       }
     }
     packagedWhisper();
+    claudeBridge(config.claudeCode === true);
     useConnectorFolder(path.join(app.getPath("userData"), "connector"));
     // Voice works with every model here. Keep the choice of anyone who made one.
     if (whisper) config = { localVoice: true, ...config };
