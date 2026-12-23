@@ -377,6 +377,7 @@ function releaseDisplay() {
 function reset() {
   version++;
   hush();
+  dropLive();
   releaseDisplay();
   clearTimeout(audioTimer);
   context?.close();
@@ -448,6 +449,41 @@ function stopStandby() {
   standbyStream?.getTracks().forEach((t) => t.stop());
   standbyStream = null;
 }
+// Two-way voice: one call at a time, which the main process can end.
+let liveCall = null;
+function dropLive() {
+  liveCall?.close();
+  liveCall = null;
+}
+async function startLive(track, v) {
+  const call = new LiveCall(track, {
+    offer: async (sdp) => {
+      const reply = await sky.invoke("live-offer", sdp);
+      return v === version && liveCall === call ? (reply?.sdp ?? null) : null;
+    },
+    event: (msg) => liveCall === call && sky.send("live-event", msg),
+    ended: () => liveCall === call && sky.send("live-event", { type: "ended" }),
+    play: (media) => {
+      const audio = new Audio();
+      audio.srcObject = media;
+      audio.play().catch(() => {});
+      return () => {
+        audio.pause();
+        audio.srcObject = null;
+      };
+    },
+  });
+  liveCall = call;
+  call.mute(muted);
+  try {
+    if (!(await call.start()) && liveCall === call) liveCall = null;
+  } catch {
+    if (liveCall !== call) return;
+    dropLive();
+    // Regular voice is already listening. The main process says so.
+    sky.send("live-event", { type: "failed" });
+  }
+}
 async function startVoice(automatic, trialId) {
   const v = version;
   const session = await sky.invoke("voice", automatic, trialId);
@@ -479,6 +515,10 @@ async function startVoice(automatic, trialId) {
   const track = mic.getAudioTracks()[0];
   if (!track || track.readyState === "ended") return audioFailed();
   track.onended = audioFailed;
+  // Two-way voice rides on the same microphone. The regular path below
+  // keeps running, for spoken answers to a question and for the sound that
+  // closes Opensky, and takes over if the call can't be made.
+  if (session.live) startLive(track, v);
   // Even complete silence produces a block every 20 ms. Start the deadline
   // after permission is granted, and avoid scheduling a timer per block.
   let lastBlock = performance.now();
@@ -861,6 +901,7 @@ function record(seconds) {
 // anywhere to be spoken.
 $("mute").onclick = () => {
   muted = !muted;
+  liveCall?.mute(muted);
   announce(tr(muted ? "Microphone muted" : "Microphone on"));
   refresh();
 };
@@ -1041,6 +1082,11 @@ sky.on("ui", async (name, data) => {
       break;
     case "reset":
       reset();
+      break;
+    case "live":
+      // Nothing means regular voice takes over; otherwise a message for the call.
+      if (data) liveCall?.send(data);
+      else dropLive();
       break;
     case "release":
       // A previous task can finish while the microphone is opening.

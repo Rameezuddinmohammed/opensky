@@ -79,7 +79,8 @@ function command() {
 }
 
 class Server {
-  constructor() {
+  // realtime turns on the CLI's live voice mode, for two-way voice only.
+  constructor({ realtime = false } = {}) {
     const [program, args] = command();
     const env = { ...process.env };
     takeProviderEnvironment(env);
@@ -97,6 +98,7 @@ class Server {
         "features.shell_tool=false",
         "-c",
         "features.apps=false",
+        ...(realtime ? ["--enable", "realtime_conversation"] : []),
       ],
       {
         env,

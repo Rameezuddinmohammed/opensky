@@ -630,6 +630,24 @@ const korean = {
   "Keep working when I ask for more": "더 요청해도 하던 일 계속하기",
   "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.":
     "Opensky가 작업하는 동안 다음에 하는 말은 작업을 멈추지 않고 최대 세 개까지 차례를 기다립니다. 바로 방향을 바꾸려면 stop, “instead …” 또는 정정하는 말을 하세요. 요청이 실패하거나 확인이 필요하면 대기 중인 요청은 버려집니다.",
+  "Talk back and forth (preview)": "주고받으며 대화하기(미리 보기)",
+  "A voice from ChatGPT talks with you, and Opensky does what you ask on screen, with the same questions and Stop. It uses your plan’s voice minutes, which are limited. When live voice isn’t available, regular voice takes over and the bar says so.":
+    "ChatGPT 음성이 대화하고, Opensky는 요청한 일을 화면에서 같은 확인 질문과 중지 기능으로 처리합니다. 요금제의 음성 시간을 사용하며, 시간은 제한되어 있습니다. 실시간 음성을 쓸 수 없으면 일반 음성으로 바뀌고 막대에 그렇게 표시됩니다.",
+  "About {minutes} min used in the last 5 hours, counted on this computer.":
+    "최근 5시간 동안 약 {minutes}분 사용(이 컴퓨터에서 계산).",
+  "Regular voice is on.": "일반 음성이 켜져 있습니다.",
+  "Live voice needs the ChatGPT sign-in.":
+    "실시간 음성은 ChatGPT 로그인이 필요합니다.",
+  "Your live voice minutes ran out for now.":
+    "지금은 실시간 음성 시간을 모두 사용했습니다.",
+  "Your ChatGPT plan doesn’t include live voice.":
+    "사용 중인 ChatGPT 요금제에는 실시간 음성이 없습니다.",
+  "This Codex version doesn’t have live voice yet.":
+    "이 Codex 버전에는 아직 실시간 음성이 없습니다.",
+  "Live voice didn’t answer in time.":
+    "실시간 음성이 제때 응답하지 않았습니다.",
+  "The live voice call dropped.": "실시간 음성 연결이 끊겼습니다.",
+  "Live voice couldn’t start.": "실시간 음성을 시작할 수 없습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1622,6 +1640,21 @@ const simplifiedChinese = {
   "Keep working when I ask for more": "我再提要求时继续当前工作",
   "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.":
     "Opensky 正在工作时，你接下来说的话会排队等候，而不会打断它，最多三个请求。要立刻改变方向，请说 stop、“instead …” 或更正。如果某个请求失败或需要你处理，排队中的请求会被丢弃。",
+  "Talk back and forth (preview)": "来回对话（预览）",
+  "A voice from ChatGPT talks with you, and Opensky does what you ask on screen, with the same questions and Stop. It uses your plan’s voice minutes, which are limited. When live voice isn’t available, regular voice takes over and the bar says so.":
+    "ChatGPT 的语音与你对话，Opensky 在屏幕上完成你的要求，确认问题和停止都和以前一样。它会使用你方案中有限的语音时长。实时语音不可用时，会改用普通语音，并在栏中说明。",
+  "About {minutes} min used in the last 5 hours, counted on this computer.":
+    "过去 5 小时约使用 {minutes} 分钟（在这台电脑上统计）。",
+  "Regular voice is on.": "已改用普通语音。",
+  "Live voice needs the ChatGPT sign-in.": "实时语音需要登录 ChatGPT。",
+  "Your live voice minutes ran out for now.": "你的实时语音时长暂时用完了。",
+  "Your ChatGPT plan doesn’t include live voice.":
+    "你的 ChatGPT 方案不包含实时语音。",
+  "This Codex version doesn’t have live voice yet.":
+    "这个 Codex 版本还没有实时语音。",
+  "Live voice didn’t answer in time.": "实时语音没有及时响应。",
+  "The live voice call dropped.": "实时语音通话断开了。",
+  "Live voice couldn’t start.": "无法启动实时语音。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2657,6 +2690,21 @@ const traditionalChinese = {
   "Keep working when I ask for more": "我再提出要求時繼續目前的工作",
   "While Opensky works on something, what you say next waits its turn instead of stopping it, up to three requests. Say stop, “instead …” or a correction to change course now. If a request fails or needs you, what’s waiting is dropped.":
     "Opensky 正在工作時，你接下來說的話會排隊等候，而不會打斷它，最多三個請求。要立刻改變方向，請說 stop、“instead …” 或更正。如果某個請求失敗或需要你處理，排隊中的請求會被捨棄。",
+  "Talk back and forth (preview)": "來回對話（預覽）",
+  "A voice from ChatGPT talks with you, and Opensky does what you ask on screen, with the same questions and Stop. It uses your plan’s voice minutes, which are limited. When live voice isn’t available, regular voice takes over and the bar says so.":
+    "ChatGPT 的語音與你對話，Opensky 在螢幕上完成你的要求，確認問題和停止都和以前一樣。它會使用你方案中有限的語音時數。即時語音無法使用時，會改用一般語音，並在列中說明。",
+  "About {minutes} min used in the last 5 hours, counted on this computer.":
+    "過去 5 小時約使用 {minutes} 分鐘（在這台電腦上計算）。",
+  "Regular voice is on.": "已改用一般語音。",
+  "Live voice needs the ChatGPT sign-in.": "即時語音需要登入 ChatGPT。",
+  "Your live voice minutes ran out for now.": "你的即時語音時數暫時用完了。",
+  "Your ChatGPT plan doesn’t include live voice.":
+    "你的 ChatGPT 方案不包含即時語音。",
+  "This Codex version doesn’t have live voice yet.":
+    "這個 Codex 版本還沒有即時語音。",
+  "Live voice didn’t answer in time.": "即時語音沒有及時回應。",
+  "The live voice call dropped.": "即時語音通話中斷了。",
+  "Live voice couldn’t start.": "無法啟動即時語音。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",
