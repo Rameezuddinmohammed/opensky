@@ -626,6 +626,10 @@ async function verify() {
     await until(() => cancelled > before, "the request cancelled", 3000);
     thinks = 900;
     await wait(300);
+    // The click on Stop also lands on the bar, which can end the request as
+    // “You took over” before Stop arrives. Either way it ended; only the new
+    // request's ending counts here.
+    ended.length = 0;
     await type("Fill in the greeting");
   });
   // A plan shows on the bar while its steps run.
@@ -648,13 +652,17 @@ async function verify() {
   });
   // A guide is read without touching the screen.
   steps = [{ action: "guide", text: "word", effect: "none" }];
-  await scenario("the AI reads a guide", { text: "" }, async () => {
-    await listen();
-    await speak();
-    await until(() => ended.length, "an end", 15000);
-    assert.match(lastResult, /^Guide “word”, from Opensky/);
-    assert.match(instructions, /run step/);
-  });
+  await scenario(
+    "the AI reads a guide",
+    { ends: "reply", text: "" },
+    async () => {
+      await listen();
+      await speak();
+      await until(() => ended.length, "an end", 15000);
+      assert.match(lastResult, /^Guide “word”, from Opensky/);
+      assert.match(instructions, /run step/);
+    },
+  );
   // A command waits for a real click on Allow, then its output goes back.
   const command = windows
     ? "Write-Output ('opensky' + '-ran')"
@@ -688,7 +696,7 @@ async function verify() {
   steps = [{ action: "run", text: command, effect: "run" }];
   await scenario(
     "a command runs after a click on Allow",
-    { text: "" },
+    { ends: "reply", text: "" },
     async () => {
       lastResult = "";
       await listen();
