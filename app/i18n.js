@@ -648,6 +648,18 @@ const korean = {
     "실시간 음성이 제때 응답하지 않았습니다.",
   "The live voice call dropped.": "실시간 음성 연결이 끊겼습니다.",
   "Live voice couldn’t start.": "실시간 음성을 시작할 수 없습니다.",
+  "Signed in to Antigravity": "Antigravity에 로그인됨",
+  "Google’s own agy, with your Google AI plan":
+    "Google의 agy와 Google AI 요금제 사용",
+  "Antigravity isn’t connected yet": "Antigravity가 아직 연결되지 않았습니다",
+  Antigravity: "Antigravity",
+  "Find Antigravity on {computer}": "{computer}에서 Antigravity 찾기",
+  "Google’s agy, as you installed it": "설치한 그대로의 Google agy",
+  "Connecting Antigravity": "Antigravity 연결 중",
+  "Requests use your Google AI plan. Only for you, and only while you’re here.":
+    "요청은 Google AI 요금제를 사용합니다. 본인만, 그리고 자리에 있을 때만 사용됩니다.",
+  Found: "찾음",
+  "Antigravity is connected": "Antigravity가 연결되었습니다",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1655,6 +1667,18 @@ const simplifiedChinese = {
   "Live voice didn’t answer in time.": "实时语音没有及时响应。",
   "The live voice call dropped.": "实时语音通话断开了。",
   "Live voice couldn’t start.": "无法启动实时语音。",
+  "Signed in to Antigravity": "已登录 Antigravity",
+  "Google’s own agy, with your Google AI plan":
+    "Google 自己的 agy，使用你的 Google AI 方案",
+  "Antigravity isn’t connected yet": "Antigravity 尚未连接",
+  Antigravity: "Antigravity",
+  "Find Antigravity on {computer}": "在{computer}上查找 Antigravity",
+  "Google’s agy, as you installed it": "你安装的 Google agy",
+  "Connecting Antigravity": "正在连接 Antigravity",
+  "Requests use your Google AI plan. Only for you, and only while you’re here.":
+    "请求使用你的 Google AI 方案。仅限你本人，且仅在你在场时使用。",
+  Found: "已找到",
+  "Antigravity is connected": "Antigravity 已连接",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2705,6 +2729,18 @@ const traditionalChinese = {
   "Live voice didn’t answer in time.": "即時語音沒有及時回應。",
   "The live voice call dropped.": "即時語音通話中斷了。",
   "Live voice couldn’t start.": "無法啟動即時語音。",
+  "Signed in to Antigravity": "已登入 Antigravity",
+  "Google’s own agy, with your Google AI plan":
+    "Google 自己的 agy，使用你的 Google AI 方案",
+  "Antigravity isn’t connected yet": "Antigravity 尚未連接",
+  Antigravity: "Antigravity",
+  "Find Antigravity on {computer}": "在{computer}上尋找 Antigravity",
+  "Google’s agy, as you installed it": "你安裝的 Google agy",
+  "Connecting Antigravity": "正在連接 Antigravity",
+  "Requests use your Google AI plan. Only for you, and only while you’re here.":
+    "請求使用你的 Google AI 方案。僅限你本人，且僅在你在場時使用。",
+  Found: "已找到",
+  "Antigravity is connected": "Antigravity 已連接",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

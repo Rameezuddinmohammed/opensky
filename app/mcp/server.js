@@ -9,7 +9,12 @@ const net = require("node:net");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
-const { bridgePaths, defaultUserData, agentTools } = require("../bridge");
+const {
+  bridgePaths,
+  defaultUserData,
+  agentTools,
+  linkNames,
+} = require("../bridge");
 const { modelTool } = require("../commands");
 
 const versions = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -19,10 +24,19 @@ const unavailable =
 const local = (address) =>
   typeof address === "string" &&
   (address.startsWith("\\\\.\\pipe\\opensky-") ||
-    (path.isAbsolute(address) && path.basename(address) === "bridge.sock"));
+    (path.isAbsolute(address) &&
+      linkNames.some((name) => path.basename(address) === name + ".sock")));
+// Antigravity starts this server with OPENSKY_LINK=antigravity for its own
+// requests; Claude Code starts it without.
+const linkName = (env = process.env) =>
+  env.OPENSKY_LINK === "antigravity" ? "antigravity" : "bridge";
 
 // One connection to the app, opened when the first request needs it.
-function appLink({ userData = defaultUserData(), connect = net.connect } = {}) {
+function appLink({
+  userData = defaultUserData(),
+  connect = net.connect,
+  name = linkName(),
+} = {}) {
   let socket, token, opening;
   let next = 1;
   const waiting = new Map();
@@ -36,7 +50,9 @@ function appLink({ userData = defaultUserData(), connect = net.connect } = {}) {
     opening ??= new Promise((resolve, reject) => {
       let saved;
       try {
-        saved = JSON.parse(fs.readFileSync(bridgePaths(userData).file, "utf8"));
+        saved = JSON.parse(
+          fs.readFileSync(bridgePaths(userData, undefined, name).file, "utf8"),
+        );
       } catch {
         return reject(Error(unavailable));
       }
@@ -177,4 +193,4 @@ function serve({
 }
 
 if (require.main === module) serve();
-module.exports = { serve, answer, appLink, picture, local };
+module.exports = { serve, answer, appLink, picture, local, linkName };

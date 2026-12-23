@@ -94,6 +94,8 @@ const defaults = {
   studio: "",
   minicpm: "MiniCPM-o 4.5",
   chatgpt: "",
+  // Antigravity picks the Gemini model on the person's plan itself.
+  antigravity: "agy",
 };
 
 // Keep existing fallback priority so adding another key does not reroute requests.
@@ -162,7 +164,8 @@ function readKey(id, config, storage, env = process.env) {
 function validModel(id, model) {
   if (typeof model !== "string") return false;
   if (id === "studio") return studioId(model);
-  if (id === "minicpm" || id === "here") return model === defaults[id];
+  if (["minicpm", "here", "antigravity"].includes(id))
+    return model === defaults[id];
   // A custom ID is sent as a JSON string. Gateways can use names like @org/model+vision.
   if (id === "custom")
     return !!model.trim() && /^[^\p{Cc}]{1,256}$/u.test(model);

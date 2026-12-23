@@ -204,6 +204,7 @@ const own = {
   studio: "MonstarX Studio",
   minicpm: "MiniCPM",
   here: "On-device AI",
+  antigravity: "Antigravity",
 };
 const serviceName = (connection) =>
   own[connection] || serviceFor(connection)?.name || "ChatGPT";
@@ -211,6 +212,7 @@ const known = [
   ...services.flatMap((s) => s.models),
   ...chatModels,
   { id: "qwen3-vl-2b", name: "Qwen3-VL 2B" },
+  { id: "agy", name: "Gemini, as Antigravity picks" },
 ];
 const modelName = (id) => known.find((m) => m.id === id)?.name || id || "";
 const isLive = (connection) =>

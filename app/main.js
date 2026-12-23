@@ -64,6 +64,7 @@ const Live = require("./realtime");
 const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
+const { Antigravity, checkAgy } = require("./antigravity");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const {
@@ -1083,6 +1084,8 @@ setupHandler("set", (event, name, value) => {
   return change(name, value);
 });
 handle("account", (login) => account(login === true));
+// Setup checks that agy is installed and signed in before connecting it.
+handle("antigravity", () => checkAgy());
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -3458,8 +3461,12 @@ function connect() {
     deepseek: DeepSeek,
     anthropic: Anthropic,
     custom: CustomGateway,
+    antigravity: Antigravity,
   }[mode];
-  live = new Client(key, clientCallbacks(mode));
+  const callbacks = clientCallbacks(mode);
+  // Antigravity's tool server finds this app's link next to its settings.
+  if (mode === "antigravity") callbacks.userData = app.getPath("userData");
+  live = new Client(key, callbacks);
   // Off unless they turn it on. Only words turned into text here are checked.
   if (live.speech)
     live.speech.addressee =

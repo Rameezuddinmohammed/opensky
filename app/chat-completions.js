@@ -155,197 +155,7 @@ class ChatCompletions {
         note ??= this.correct?.(text);
         audio = null;
       }
-      // “I meant green” about unfinished work asks for that work, not an answer.
-      const dialogue =
-        !audio &&
-        this.history.at(-1)?.content !== interrupted &&
-        conversation(text, this.history, this.preferences);
-      const messages = dialogue || [
-        { role: "system", content: instructions + "\n" + this.preferences },
-        ...this.history,
-      ];
-      const prompt = audio
-        ? {
-            type: "input_audio",
-            input_audio: { format: "wav", data: audio.split(",")[1] },
-          }
-        : { type: "text", text: note ?? text };
-      this.unfinished = { text };
-      // Off unless they turn it on: a request that needs more thought runs on
-      // the stronger model of the same service, within the hourly cap.
-      const harder =
-        !dialogue &&
-        !audio &&
-        this.thinkHarder &&
-        this.harderModel &&
-        this.harderModel !== this.model &&
-        difficulty(note ?? text) !== "low" &&
-        this.thinkHarder.take();
-      const seen = new Set();
-      const view = new View(this);
-      let box, correctionRound, strongRound;
-      // One fresh try per request when the reply can't run. Nothing from
-      // the rejected reply runs, and the same screen is used again. If the
-      // fresh try fails too and they chose a stronger model for this, it
-      // gets one try of its own on that screen, and the next round goes
-      // back to their model.
-      const retry = (i, fix) => {
-        if (dialogue || !fix) return false;
-        const stronger =
-          this.stronger && this.stronger !== this.model && this.stronger;
-        if (correctionRound === undefined) correctionRound = i + 1;
-        else if (stronger && strongRound === undefined && i === correctionRound)
-          strongRound = correctionRound = i + 1;
-        else return false;
-        const content = messages.at(-1).content;
-        if (content.at(-1)?.text?.startsWith("Nothing ran")) content.pop();
-        content.push({
-          type: "text",
-          text:
-            "Nothing ran in your last reply. Do not repeat earlier actions. " +
-            fix +
-            " Or answer in text if no action is needed.",
-        });
-        return true;
-      };
-      for (let i = 0; i < 20; i++) {
-        // A correction keeps the original screen binding and input baseline.
-        if (i !== correctionRound) this.arm();
-        if (!dialogue && i !== correctionRound) {
-          this.status("Looking…");
-          const shot = await view.read(() => !turn.signal.aborted, box);
-          if (turn.signal.aborted) return;
-          const { image: url, hint, prompt: mode } = shot;
-          const content = [
-            i
-              ? {
-                  type: "text",
-                  text: mode || "Updated screen after your actions.",
-                }
-              : prompt,
-            ...(hint ? [{ type: "text", text: hint }] : []),
-            { type: "image_url", image_url: { url } },
-          ];
-          messages.push({ role: "user", content });
-        }
-        this.status(harder ? "Thinking harder…" : "Thinking…");
-        const requestSignal = AbortSignal.any([
-          turn.signal,
-          AbortSignal.timeout(90000),
-        ]);
-        const res = await this.request(endpoint, {
-          method: "POST",
-          redirect: "error",
-          signal: requestSignal,
-          headers: {
-            ...this.authorization(),
-            "Content-Type": "application/json",
-            ...this.constructor.headers,
-          },
-          body: JSON.stringify(
-            harder || i === strongRound
-              ? this.withModel(harder ? this.harderModel : this.stronger, () =>
-                  this.payload(messages, dialogue),
-                )
-              : this.payload(messages, dialogue),
-          ),
-        }).catch((e) => {
-          throw Error(this.failure(e));
-        });
-        if (!res.ok)
-          throw Error(
-            {
-              401: "Check your " + label + " API key.",
-              402: label + " needs more credits.",
-              429: label + " rate limit reached. Try again shortly.",
-              529: label + " is busy. Try again shortly.",
-            }[res.status] ||
-              label +
-                " returned " +
-                res.status +
-                // From 500 on it's the server that failed, not the request.
-                (res.status < 500 ? ". Check model availability." : "."),
-          );
-        const message = await this.read(
-          res,
-          requestSignal,
-          (partial) => {
-            if (!turn.signal.aborted) this.status(partial);
-          },
-          label,
-        );
-        if (turn.signal.aborted) return;
-        if (!message) throw Error("No response from " + label + ".");
-        if (!message.tool_calls?.length) {
-          if (typeof message.content !== "string" || !message.content.trim())
-            throw Error("No answer from this model.");
-          this.unfinished = null;
-          this.remember(text, message.content);
-          let answer = message.content;
-          if (
-            desktopAsText(answer) &&
-            retry(
-              i,
-              "Steps written as text don't run. Send them in a desktop call.",
-            )
-          )
-            continue;
-          if (!dialogue && desktopAsText(answer)) {
-            const hint =
-              "These steps came back as text and didn’t run. Choose a model that supports native tool calls.";
-            answer += "\n\n" + (this.tr?.(hint) ?? hint);
-          }
-          this.done(answer);
-          return;
-        }
-        if (
-          dialogue ||
-          message.tool_calls.length !== 1 ||
-          !message.tool_calls[0]?.id ||
-          message.tool_calls[0].function?.name !== tool.name
-        ) {
-          if (retry(i, "Use exactly one desktop call.")) continue;
-          throw Error("Unsupported tool request.");
-        }
-        const call = message.tool_calls[0];
-        if (typeof call.id !== "string" || seen.has(call.id))
-          throw Error("Paused · Duplicate tool request.");
-        seen.add(call.id);
-        let parsed;
-        try {
-          parsed = JSON.parse(call.function.arguments);
-        } catch {
-          if (retry(i, "Send the desktop call again with valid JSON."))
-            continue;
-          throw Error("Invalid tool arguments from " + label + ".");
-        }
-        let next;
-        try {
-          next = view.resolve(parsed?.steps);
-        } catch (error) {
-          // Discard even a string that looks like steps. Only a fresh
-          // tool call can supply actions, within the same round limit.
-          const fix = correction(parsed?.steps, error, {
-            view,
-            rounds: i + 1,
-            steps: box ? "one step" : `1 to ${maxSteps} steps`,
-          });
-          if (retry(i, fix)) continue;
-          throw error;
-        }
-        box = next.box;
-        const result = box
-          ? "Read only. No input sent."
-          : await view.act(next.steps);
-        if (turn.signal.aborted) return;
-        messages.at(-1).content.splice(1);
-        messages.push(message, {
-          role: "tool",
-          tool_call_id: call.id,
-          content: result || "Executed",
-        });
-      }
-      throw Error("Paused after 20 steps.");
+      await this.think({ text, audio, note, turn, label, endpoint });
     } catch (e) {
       if (turn.signal.aborted) return;
       this.fail(
@@ -354,6 +164,200 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  // The model’s part of a request: look, ask, act, until it answers.
+  // Services that run their own loop replace this.
+  async think({ text, audio, note, turn, label, endpoint }) {
+    // “I meant green” about unfinished work asks for that work, not an answer.
+    const dialogue =
+      !audio &&
+      this.history.at(-1)?.content !== interrupted &&
+      conversation(text, this.history, this.preferences);
+    const messages = dialogue || [
+      { role: "system", content: instructions + "\n" + this.preferences },
+      ...this.history,
+    ];
+    const prompt = audio
+      ? {
+          type: "input_audio",
+          input_audio: { format: "wav", data: audio.split(",")[1] },
+        }
+      : { type: "text", text: note ?? text };
+    this.unfinished = { text };
+    // Off unless they turn it on: a request that needs more thought runs on
+    // the stronger model of the same service, within the hourly cap.
+    const harder =
+      !dialogue &&
+      !audio &&
+      this.thinkHarder &&
+      this.harderModel &&
+      this.harderModel !== this.model &&
+      difficulty(note ?? text) !== "low" &&
+      this.thinkHarder.take();
+    const seen = new Set();
+    const view = new View(this);
+    let box, correctionRound, strongRound;
+    // One fresh try per request when the reply can't run. Nothing from
+    // the rejected reply runs, and the same screen is used again. If the
+    // fresh try fails too and they chose a stronger model for this, it
+    // gets one try of its own on that screen, and the next round goes
+    // back to their model.
+    const retry = (i, fix) => {
+      if (dialogue || !fix) return false;
+      const stronger =
+        this.stronger && this.stronger !== this.model && this.stronger;
+      if (correctionRound === undefined) correctionRound = i + 1;
+      else if (stronger && strongRound === undefined && i === correctionRound)
+        strongRound = correctionRound = i + 1;
+      else return false;
+      const content = messages.at(-1).content;
+      if (content.at(-1)?.text?.startsWith("Nothing ran")) content.pop();
+      content.push({
+        type: "text",
+        text:
+          "Nothing ran in your last reply. Do not repeat earlier actions. " +
+          fix +
+          " Or answer in text if no action is needed.",
+      });
+      return true;
+    };
+    for (let i = 0; i < 20; i++) {
+      // A correction keeps the original screen binding and input baseline.
+      if (i !== correctionRound) this.arm();
+      if (!dialogue && i !== correctionRound) {
+        this.status("Looking…");
+        const shot = await view.read(() => !turn.signal.aborted, box);
+        if (turn.signal.aborted) return;
+        const { image: url, hint, prompt: mode } = shot;
+        const content = [
+          i
+            ? {
+                type: "text",
+                text: mode || "Updated screen after your actions.",
+              }
+            : prompt,
+          ...(hint ? [{ type: "text", text: hint }] : []),
+          { type: "image_url", image_url: { url } },
+        ];
+        messages.push({ role: "user", content });
+      }
+      this.status(harder ? "Thinking harder…" : "Thinking…");
+      const requestSignal = AbortSignal.any([
+        turn.signal,
+        AbortSignal.timeout(90000),
+      ]);
+      const res = await this.request(endpoint, {
+        method: "POST",
+        redirect: "error",
+        signal: requestSignal,
+        headers: {
+          ...this.authorization(),
+          "Content-Type": "application/json",
+          ...this.constructor.headers,
+        },
+        body: JSON.stringify(
+          harder || i === strongRound
+            ? this.withModel(harder ? this.harderModel : this.stronger, () =>
+                this.payload(messages, dialogue),
+              )
+            : this.payload(messages, dialogue),
+        ),
+      }).catch((e) => {
+        throw Error(this.failure(e));
+      });
+      if (!res.ok)
+        throw Error(
+          {
+            401: "Check your " + label + " API key.",
+            402: label + " needs more credits.",
+            429: label + " rate limit reached. Try again shortly.",
+            529: label + " is busy. Try again shortly.",
+          }[res.status] ||
+            label +
+              " returned " +
+              res.status +
+              // From 500 on it's the server that failed, not the request.
+              (res.status < 500 ? ". Check model availability." : "."),
+        );
+      const message = await this.read(
+        res,
+        requestSignal,
+        (partial) => {
+          if (!turn.signal.aborted) this.status(partial);
+        },
+        label,
+      );
+      if (turn.signal.aborted) return;
+      if (!message) throw Error("No response from " + label + ".");
+      if (!message.tool_calls?.length) {
+        if (typeof message.content !== "string" || !message.content.trim())
+          throw Error("No answer from this model.");
+        this.unfinished = null;
+        this.remember(text, message.content);
+        let answer = message.content;
+        if (
+          desktopAsText(answer) &&
+          retry(
+            i,
+            "Steps written as text don't run. Send them in a desktop call.",
+          )
+        )
+          continue;
+        if (!dialogue && desktopAsText(answer)) {
+          const hint =
+            "These steps came back as text and didn’t run. Choose a model that supports native tool calls.";
+          answer += "\n\n" + (this.tr?.(hint) ?? hint);
+        }
+        this.done(answer);
+        return;
+      }
+      if (
+        dialogue ||
+        message.tool_calls.length !== 1 ||
+        !message.tool_calls[0]?.id ||
+        message.tool_calls[0].function?.name !== tool.name
+      ) {
+        if (retry(i, "Use exactly one desktop call.")) continue;
+        throw Error("Unsupported tool request.");
+      }
+      const call = message.tool_calls[0];
+      if (typeof call.id !== "string" || seen.has(call.id))
+        throw Error("Paused · Duplicate tool request.");
+      seen.add(call.id);
+      let parsed;
+      try {
+        parsed = JSON.parse(call.function.arguments);
+      } catch {
+        if (retry(i, "Send the desktop call again with valid JSON.")) continue;
+        throw Error("Invalid tool arguments from " + label + ".");
+      }
+      let next;
+      try {
+        next = view.resolve(parsed?.steps);
+      } catch (error) {
+        // Discard even a string that looks like steps. Only a fresh
+        // tool call can supply actions, within the same round limit.
+        const fix = correction(parsed?.steps, error, {
+          view,
+          rounds: i + 1,
+          steps: box ? "one step" : `1 to ${maxSteps} steps`,
+        });
+        if (retry(i, fix)) continue;
+        throw error;
+      }
+      box = next.box;
+      const result = box
+        ? "Read only. No input sent."
+        : await view.act(next.steps);
+      if (turn.signal.aborted) return;
+      messages.at(-1).content.splice(1);
+      messages.push(message, {
+        role: "tool",
+        tool_call_id: call.id,
+        content: result || "Executed",
+      });
+    }
+    throw Error("Paused after 20 steps.");
   }
   // Ask and come back: one answer that only reads, away from the turn on
   // screen. A new request, Listening or a correction never touches it.

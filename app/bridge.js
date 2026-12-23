@@ -13,16 +13,22 @@ const { View } = require("./zoom");
 // The most a request may hold. A request is a few steps, never a picture.
 const maxRequest = 64 * 1024;
 
-function bridgePaths(userData, platform = process.platform) {
-  const id = createHash("sha256").update(userData).digest("hex").slice(0, 16);
+// "bridge" is Claude Code's; "antigravity" is the one Antigravity's tool
+// server uses during an Antigravity request.
+const linkNames = ["bridge", "antigravity"];
+function bridgePaths(userData, platform = process.platform, name = "bridge") {
+  if (!linkNames.includes(name)) throw Error("Unknown link.");
+  const id =
+    createHash("sha256").update(userData).digest("hex").slice(0, 16) +
+    (name === "bridge" ? "" : "-" + name);
   // Paths follow the platform asked about, not the one running the check.
   const { join } = platform === "win32" ? path.win32 : path.posix;
   return {
     address:
       platform === "win32"
         ? `\\\\.\\pipe\\opensky-${id}`
-        : join(userData, "bridge.sock"),
-    file: join(userData, "bridge.json"),
+        : join(userData, name + ".sock"),
+    file: join(userData, name + ".json"),
   };
 }
 
@@ -50,8 +56,13 @@ const same = (a, b) => {
 
 // Listens on the pipe and answers one request at a time per connection.
 // `handle(method, params, connection)` does the work.
-function startBridge({ userData, handle, platform = process.platform }) {
-  const { address, file } = bridgePaths(userData, platform);
+function startBridge({
+  userData,
+  handle,
+  platform = process.platform,
+  name = "bridge",
+}) {
+  const { address, file } = bridgePaths(userData, platform, name);
   const token = randomBytes(32).toString("hex");
   const sockets = new Set();
   const server = net.createServer((socket) => {
@@ -188,6 +199,7 @@ function agentTools(desktop) {
 }
 
 module.exports = {
+  linkNames,
   bridgePaths,
   defaultUserData,
   startBridge,
