@@ -25,6 +25,7 @@ const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const { takeProviderEnvironment } = require("./providers");
 const { connectorPath } = require("./connector");
 const { difficulty, pick } = require("./effort");
+const { laterInstructions } = require("./later");
 
 const homebrew = ["/opt/homebrew/bin", "/usr/local/bin"];
 // Finder's PATH may omit Homebrew even when npm installed the launcher.
@@ -293,6 +294,7 @@ class Subscription {
     // Fast can shorten a direct clip, but still allow a pause for thought.
     if (this.tier && !this.localVoice) this.speech.pauseBlocks = 45;
     this.selected?.(model.id);
+    this.modelId = model.id;
     const tool = desktopTool(this);
     const { thread } = await this.server.request("thread/start", {
       model: model.id,
@@ -455,7 +457,84 @@ class Subscription {
       frameChanged: false,
     };
   }
+  // Ask and come back: its own short-lived thread with no tools, at the
+  // highest thinking level the model lists. It only reads.
+  async ponder(question, image, signal) {
+    await this.ready;
+    if (signal.aborted) throw Error("Stopped");
+    const { thread } = await this.server.request("thread/start", {
+      model: this.modelId,
+      modelProvider: "openai",
+      ephemeral: true,
+      cwd: tmpdir(),
+      sandbox: "read-only",
+      approvalPolicy: "never",
+      environments: [],
+      baseInstructions:
+        laterInstructions + " Do not use shell, filesystem, tools or agents.",
+      developerInstructions: this.preferences || null,
+      dynamicTools: [],
+    });
+    const job = { reply: "" };
+    const done = new Promise((resolve, reject) =>
+      Object.assign(job, { resolve, reject }),
+    );
+    (this.laterThreads ??= new Map()).set(thread.id, job);
+    const stop = () => {
+      if (job.turn)
+        this.server
+          .request("turn/interrupt", { threadId: thread.id, turnId: job.turn })
+          .catch(() => {});
+      job.reject(Error("Stopped"));
+    };
+    signal.addEventListener("abort", stop, { once: true });
+    const timer = setTimeout(() => {
+      stop();
+      job.reject(Error("ChatGPT took too long to answer."));
+    }, 180000);
+    try {
+      const { turn } = await this.server.request("turn/start", {
+        threadId: thread.id,
+        input: [
+          ...(image ? [{ type: "image", url: image }] : []),
+          { type: "text", text: question, text_elements: [] },
+        ],
+        effort: pick("high", this.efforts),
+        ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+      });
+      job.turn = turn.id;
+      if (signal.aborted) stop();
+      return await done;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", stop);
+      this.laterThreads.delete(thread.id);
+    }
+  }
+  laterEvent(job, { id, method, params: p }) {
+    // It has no tools, so anything it asks to run is turned down.
+    if (id != null)
+      return void this.server.send({
+        id,
+        result: { success: false, contentItems: [] },
+      });
+    if (method === "item/agentMessage/delta" && typeof p.delta === "string")
+      job.reply += p.delta;
+    if (
+      method === "item/completed" &&
+      p.item?.type === "agentMessage" &&
+      typeof p.item.text === "string"
+    )
+      job.reply = p.item.text;
+    if (method === "turn/completed") {
+      if (p.turn?.status !== "completed")
+        job.reject(Error(p.turn?.error?.message || "ChatGPT stopped early."));
+      else job.resolve(job.reply);
+    }
+  }
   async receive(msg) {
+    const later = this.laterThreads?.get(msg?.params?.threadId);
+    if (later) return this.laterEvent(later, msg);
     // Until the words are final, keep everything ChatGPT sends. Nothing
     // runs and nothing shows.
     if (this.current?.guess) return void this.current.queue.push(msg);
@@ -722,6 +801,8 @@ class Subscription {
     this.voiceTurn = null;
     this.speech.reset();
     this.current = null;
+    for (const job of this.laterThreads?.values() ?? [])
+      job.reject(Error("The connection closed before the answer came back."));
     this.server.close();
   }
   fail(message) {

@@ -408,6 +408,16 @@ const pages = {
           prefs.thinkHarder,
           attempt((on) => set("thinkHarder", on)),
         ),
+      // Off by default. Questions answered in the background only read.
+      prefs.comesBack &&
+        toggles(
+          tr("Answer hard questions in the background"),
+          tr(
+            "Say “take your time” or “get back to me”, or ask something hard, and keep working. The answer waits until the bar is free. It sees your screen once and can’t act. Stop cancels it.",
+          ),
+          prefs.comeBack,
+          attempt((on) => set("comeBack", on)),
+        ),
       // Their own Claude Code, with their own plan, can use this computer
       // through Opensky. Opensky never sees their Claude sign-in.
       toggles(
