@@ -152,10 +152,25 @@ async function verify() {
     return send(channel, name, data);
   };
   for (const name of ["focus", "blur"]) bar.on(name, () => log("bar", name));
+  // What the bar itself reports, so a failure here can be read in the log.
+  bar.webContents.on("console-message", (event) =>
+    log("bar console", event.level, event.message),
+  );
+  process.on("uncaughtException", (e) => log("main error", e?.stack || e));
   await until(
     () => run('typeof prefs === "object" && !!prefs?.configured'),
     "settings",
-  );
+  ).catch(async (e) => {
+    log(
+      "bar state",
+      await run(
+        'JSON.stringify({ prefs: typeof prefs === "object" ? Object.keys(prefs || {}).length : typeof prefs, configured: globalThis.prefs?.configured, mode: typeof mode === "string" ? mode : null })',
+      ).catch((err) => String(err)),
+    );
+    for (const win of BrowserWindow.getAllWindows())
+      log("window", win.webContents.getURL(), win.isVisible());
+    throw e;
+  });
   // A tone stands in for a voice.
   await run(`(() => {
     const source = new AudioContext();
