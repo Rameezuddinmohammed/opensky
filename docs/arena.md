@@ -10,7 +10,7 @@ You need Node.js, git and a browser. On Windows, in PowerShell, from this folder
 npm run arena
 ```
 
-The first time it downloads the tasks (about 35 MB) into `.arena\MiniSkydive`, at one fixed commit so everyone gets the same tasks. Then it opens the arena in your browser. For each task:
+The first time it downloads the tasks (about 60 MB) into `.arena\MiniSkydive`, at one fixed commit so everyone gets the same tasks. Then it opens the arena in your browser. For each task:
 
 1. Turn sound on in the page (**Muted**, top right).
 2. Click a task, then **Skydive prompt**, then **Copy & select Agent**.
