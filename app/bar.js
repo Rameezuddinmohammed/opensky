@@ -5,6 +5,9 @@ const closeReply = $("close-reply");
 let practice = "";
 const lastBarButton = () => ($("go").hidden ? $("gear") : $("go"));
 const wave = new Wave($("wave"));
+// Lines of an answer being read aloud, and whether the microphone is muted.
+let speaking = 0;
+let muted = false;
 closeReply.append(draw("close"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
@@ -109,7 +112,24 @@ function refresh() {
   $("words").hidden = idle || (mode === "listening" && !said);
   $("words").textContent = said;
   $("rec").hidden = !recording;
-  $("wave").hidden = mode !== "listening";
+  // Off unless they turn it on: while a voice request runs, the ridge stays
+  // to show that Opensky still hears them, moves with its own voice when it
+  // reads an answer aloud, and a button mutes the microphone in place.
+  const liveBar = !!prefs?.liveBar && voice;
+  const talking = liveBar && speaking > 0;
+  const showWave =
+    mode === "listening" ||
+    talking ||
+    (liveBar && ["working", "waiting"].includes(mode));
+  panel.classList.toggle("live", liveBar && mode !== "listening");
+  panel.classList.toggle("speaking", talking);
+  panel.classList.toggle("muted", liveBar && muted);
+  $("wave").hidden = !showWave;
+  $("mute").hidden = !liveBar;
+  $("mute").replaceChildren(draw(muted ? "micOff" : "mic"));
+  $("mute").title = tr(muted ? "Unmute microphone" : "Mute microphone");
+  $("mute").setAttribute("aria-label", $("mute").title);
+  $("mute").setAttribute("aria-pressed", String(muted));
   $("gear").hidden = !idle || !!prefs?.wayland;
   const open = !$("settings").hidden;
   $("gear").replaceChildren(draw(open ? "close" : "gear"));
@@ -131,7 +151,7 @@ function refresh() {
   $("go").replaceChildren(draw(typed ? "send" : "mic"));
   $("go").title = tr(typed ? "Send" : "Start listening");
   $("go").setAttribute("aria-label", $("go").title);
-  if (mode === "listening") wave.start();
+  if (showWave) wave.start();
   else wave.stop();
   fit();
 }
@@ -354,7 +374,7 @@ function reset() {
   context = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
-  voice = audioReady = busy = waiting = false;
+  voice = audioReady = busy = waiting = muted = false;
   if (!["idle", "done", "paused"].includes(mode)) show("idle");
   refresh();
   standby();
@@ -474,8 +494,11 @@ async function startVoice(automatic, trialId) {
       audioReady = true;
       refresh();
     }
-    wave.set(loudness(data));
-    sky.send("audio", data);
+    // Muted sends silence of the same length, so every listener keeps its
+    // timing and a sentence cut off by Mute still ends. No sound leaves.
+    const block = muted ? new ArrayBuffer(data.byteLength) : data;
+    if (!(prefs?.liveBar && speaking)) wave.set(muted ? 0 : loudness(block));
+    sky.send("audio", block);
   };
   context
     .createMediaStreamSource(stream)
@@ -734,7 +757,17 @@ function record(seconds) {
 }
 // Answers read aloud, with voices on this computer only. Nothing is sent
 // anywhere to be spoken.
-let speaking = 0;
+$("mute").onclick = () => {
+  muted = !muted;
+  announce(tr(muted ? "Microphone muted" : "Microphone on"));
+  refresh();
+};
+// Browser voices give no sound level, so the ridge rises at each word.
+function wordPulse() {
+  if (!prefs?.liveBar) return;
+  wave.set(0.7);
+  setTimeout(() => speaking && wave.set(0.2), 140);
+}
 function voiceFor(language) {
   const local = speechSynthesis.getVoices().filter((v) => v.localService);
   const want = (language || prefs?.locale || navigator.language || "en")
@@ -755,11 +788,14 @@ function speak(lines) {
     utterance.lang = chosen.lang;
     utterance.onstart = () => {
       if (speaking++ === 0) sky.send("speaking", true);
+      refresh();
     };
+    utterance.onboundary = wordPulse;
     utterance.onend = utterance.onerror = () => {
       speaking = Math.max(0, speaking - 1);
       if (speaking === 0 && !speechSynthesis.pending)
         sky.send("speaking", false);
+      refresh();
     };
     speechSynthesis.speak(utterance);
   }
@@ -769,6 +805,7 @@ function hush() {
   speechSynthesis.cancel();
   if (speaking) sky.send("speaking", false);
   speaking = 0;
+  refresh();
 }
 sky.on("ui", async (name, data) => {
   switch (name) {

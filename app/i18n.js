@@ -597,6 +597,13 @@ const korean = {
   "Read answers aloud": "답변 소리 내어 읽기",
   "When you ask by voice, answers are spoken with a voice on this computer. Say stop or press Escape to stop it, or just start talking. Its own voice is ignored.":
     "음성으로 물으면 이 컴퓨터에 있는 음성으로 답을 읽어 줘요. 멈추려면 “중지”라고 말하거나 Esc를 누르거나 그냥 말을 시작하세요. 자기 목소리는 무시해요.",
+  "Mute microphone": "마이크 음소거",
+  "Unmute microphone": "마이크 음소거 해제",
+  "Microphone muted": "마이크가 음소거됨",
+  "Microphone on": "마이크 켜짐",
+  "Show the live bar": "라이브 바 표시",
+  "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.":
+    "Opensky와 말하는 동안 바는 작업 중에도 계속 듣고 있음을 보여 주고, 답을 소리 내어 읽을 때는 그 목소리에 맞춰 움직이며, 멈추지 않고 마이크를 음소거하는 버튼이 있습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1556,6 +1563,13 @@ const simplifiedChinese = {
   "Read answers aloud": "朗读回答",
   "When you ask by voice, answers are spoken with a voice on this computer. Say stop or press Escape to stop it, or just start talking. Its own voice is ignored.":
     "用语音提问时，会用这台电脑上的语音读出回答。说“停止”、按 Esc，或直接开口说话即可停止。它会忽略自己的声音。",
+  "Mute microphone": "将麦克风静音",
+  "Unmute microphone": "取消麦克风静音",
+  "Microphone muted": "麦克风已静音",
+  "Microphone on": "麦克风已打开",
+  "Show the live bar": "显示实时栏",
+  "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.":
+    "你和 Opensky 说话时，实时栏会在它工作时持续显示它仍在听你说话，朗读回答时随它自己的声音起伏，并提供一个按钮，让你无需停止即可将麦克风静音。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2558,6 +2572,13 @@ const traditionalChinese = {
   "Read answers aloud": "朗讀回答",
   "When you ask by voice, answers are spoken with a voice on this computer. Say stop or press Escape to stop it, or just start talking. Its own voice is ignored.":
     "用語音提問時，會用這台電腦上的語音讀出回答。說「停止」、按 Esc，或直接開口說話即可停止。它會忽略自己的聲音。",
+  "Mute microphone": "將麥克風靜音",
+  "Unmute microphone": "取消麥克風靜音",
+  "Microphone muted": "麥克風已靜音",
+  "Microphone on": "麥克風已開啟",
+  "Show the live bar": "顯示即時列",
+  "While you talk to Opensky, the bar keeps showing that it hears you as it works, moves with its own voice when it reads an answer aloud, and has a button to mute the microphone without stopping.":
+    "你和 Opensky 說話時，即時列會在它工作時持續顯示它仍在聽你說話，朗讀回答時隨它自己的聲音起伏，並提供一個按鈕，讓你不必停止就能將麥克風靜音。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

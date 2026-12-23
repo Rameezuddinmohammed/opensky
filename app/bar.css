@@ -53,6 +53,22 @@
 .heard #wave {
   width: 56px;
 }
+/* Live bar: a smaller ridge beside the step while it works, in the ice
+   colour while it speaks, and faint while the microphone is muted. */
+.live #wave {
+  opacity: 0.6;
+  width: 40px;
+}
+.live.speaking #wave {
+  --color-text: var(--color-ice);
+  opacity: 1;
+}
+.muted #wave {
+  opacity: 0.25;
+}
+#mute[aria-pressed="true"] {
+  color: var(--color-stop);
+}
 #rec {
   background: var(--color-stop);
   border-radius: 50%;
