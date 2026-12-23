@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("sky", {
         "standby-audio",
         "speaking",
         "live-event",
+        "computer-audio",
       ].includes(name)
     )
       ipc.send(name, ...args);

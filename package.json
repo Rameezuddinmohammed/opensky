@@ -92,7 +92,8 @@
         "\\.(pak|bin|dat|car|asar|icns)$"
       ],
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Opensky listens while voice control is active."
+        "NSMicrophoneUsageDescription": "Opensky listens while voice control is active.",
+        "NSAudioCaptureUsageDescription": "When you turn on Hear this computer’s sound, your live AI hears what this Mac plays while voice is on."
       },
       "files": [
         "app/**",

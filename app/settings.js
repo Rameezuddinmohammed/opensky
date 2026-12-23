@@ -454,6 +454,18 @@ const pages = {
           prefs.liveVoice,
           attempt((on) => set("liveVoice", on)),
         ),
+      // Off by default. Only an AI that hears directly, and only where
+      // Opensky’s own voice can be left out.
+      prefs.canHearComputer &&
+        (prefs.hears === "ai" || (chat && prefs.liveVoice)) &&
+        toggles(
+          tr("Hear this computer’s sound"),
+          tr(
+            "While voice is on, your AI also hears what this computer plays, like a video, a call or a game. Opensky’s own voice is left out. Nothing is heard when voice is off.",
+          ),
+          prefs.computerSound,
+          attempt((on) => set("computerSound", on)),
+        ),
       // Off by default. Only words turned into text on this computer.
       prefs.hears === "here" &&
         toggles(

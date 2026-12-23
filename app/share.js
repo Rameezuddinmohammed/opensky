@@ -149,7 +149,8 @@ function createShare(find) {
   let session = 0;
   return {
     end: () => session++,
-    async answer(callback) {
+    // `audio` adds this computer's own sound, as Chromium takes it.
+    async answer(callback, { audio = false } = {}) {
       const mine = session;
       let video = null;
       try {
@@ -158,7 +159,7 @@ function createShare(find) {
       } catch {}
       // Electron accepts one answer and throws if the window is gone.
       try {
-        callback(video ? { video } : null);
+        callback(video ? { video, ...(audio && { audio: "loopback" }) } : null);
       } catch {}
     },
   };

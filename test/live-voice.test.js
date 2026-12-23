@@ -557,7 +557,7 @@ test("two-way voice is wired so questions and Stop stay as they are", () => {
   // During a call the regular recognizer hears nothing; a question still does.
   assert.match(
     main,
-    /if \(reviewing\(\)\) answer\?\.audio\(bytes\);[\s\S]{0,120}else if \(!twoWay\?\.active\) live\?\.audio\(bytes\);/,
+    /if \(reviewing\(\)\) answer\?\.audio\(bytes\);[\s\S]{0,120}else if \(!twoWay\?\.active\) live\?\.audio\(computerSoundMix\.mix\(bytes\)\);/,
   );
   // Each question pauses what the voice model hears.
   assert.equal(main.match(/twoWay\?\.pause\(visible\);/g).length, 2);

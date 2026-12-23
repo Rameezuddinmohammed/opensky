@@ -660,6 +660,9 @@ const korean = {
     "요청은 Google AI 요금제를 사용합니다. 본인만, 그리고 자리에 있을 때만 사용됩니다.",
   Found: "찾음",
   "Antigravity is connected": "Antigravity가 연결되었습니다",
+  "Hear this computer’s sound": "이 컴퓨터의 소리 듣기",
+  "While voice is on, your AI also hears what this computer plays, like a video, a call or a game. Opensky’s own voice is left out. Nothing is heard when voice is off.":
+    "음성이 켜져 있는 동안 AI가 이 컴퓨터에서 재생되는 동영상, 통화, 게임 소리도 듣습니다. Opensky 자신의 목소리는 제외됩니다. 음성이 꺼져 있으면 아무것도 듣지 않습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1679,6 +1682,9 @@ const simplifiedChinese = {
     "请求使用你的 Google AI 方案。仅限你本人，且仅在你在场时使用。",
   Found: "已找到",
   "Antigravity is connected": "Antigravity 已连接",
+  "Hear this computer’s sound": "听这台电脑的声音",
+  "While voice is on, your AI also hears what this computer plays, like a video, a call or a game. Opensky’s own voice is left out. Nothing is heard when voice is off.":
+    "语音开启时，你的 AI 也会听到这台电脑播放的声音，比如视频、通话或游戏。Opensky 自己的声音不包括在内。语音关闭时什么都听不到。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2741,6 +2747,9 @@ const traditionalChinese = {
     "請求使用你的 Google AI 方案。僅限你本人，且僅在你在場時使用。",
   Found: "已找到",
   "Antigravity is connected": "Antigravity 已連接",
+  "Hear this computer’s sound": "聽這台電腦的聲音",
+  "While voice is on, your AI also hears what this computer plays, like a video, a call or a game. Opensky’s own voice is left out. Nothing is heard when voice is off.":
+    "語音開啟時，你的 AI 也會聽到這台電腦播放的聲音，例如影片、通話或遊戲。Opensky 自己的聲音不包括在內。語音關閉時什麼都聽不到。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

@@ -48,7 +48,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             sudo -n apt-get update -qq
             sudo -n apt-get install -y --no-install-recommends openbox dbus-x11 \
-              at-spi2-core python3-dbus python3-xlib
+              at-spi2-core python3-dbus python3-xlib xdotool python3-tk
             xvfb-run -a -s "-screen 0 1280x800x24 -nolisten tcp" dbus-run-session -- \
               bash -c 'openbox & sleep 1; "$@"' bash "${run[@]}" || status=$?
           else

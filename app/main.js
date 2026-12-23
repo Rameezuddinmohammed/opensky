@@ -65,6 +65,7 @@ const { Gemini } = require("./gemini");
 const LocalVision = require("./local-vision");
 const MiniCPM = require("./minicpm");
 const { Antigravity, checkAgy } = require("./antigravity");
+const { SoundMix } = require("./sound-mix");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const {
@@ -944,6 +945,7 @@ function change(name, value) {
       "forMe",
       "wakeWord",
       "liveVoice",
+      "computerSound",
     ].includes(name)
   )
     stop();
@@ -993,6 +995,9 @@ function settings() {
     corrections: config.corrections === true,
     queue: config.queue === true,
     liveVoice: config.liveVoice === true,
+    computerSound: config.computerSound === true,
+    // Only where Chromium can leave Opensky’s own voice out.
+    canHearComputer: windows || mac,
     liveVoiceMinutes: voiceMeter().minutes(),
     // Only connections that can answer apart from the turn on screen.
     comesBack: [
@@ -2254,6 +2259,7 @@ function stop(message = "") {
   // Claude Code waits for the person before it may go on.
   stopAgent();
   windowOnly.clear();
+  computerSoundMix.clear();
   candidate = undefined;
   forgetLesson();
   setup?.stopTrial();
@@ -3994,6 +4000,13 @@ ipcMain.on("hide", () => {
   userStop();
   if (!bar.isDestroyed()) hideBar();
 });
+// Off by default: this computer's sound, for a live AI only.
+const computerSoundMix = new SoundMix();
+ipcMain.on("computer-audio", (event, bytes) => {
+  if (event.sender !== bar?.webContents || !voice) return;
+  if (computerSoundWanted() !== "stream") return computerSoundMix.clear();
+  computerSoundMix.push(bytes);
+});
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice) return;
@@ -4005,7 +4018,7 @@ ipcMain.on("audio", (_, bytes) => {
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   // During a two-way call, requests come from the voice model instead.
-  else if (!twoWay?.active) live?.audio(bytes);
+  else if (!twoWay?.active) live?.audio(computerSoundMix.mix(bytes));
 });
 ipcMain.handle("voice", async (event, automatic = false, trialId) => {
   if (event.sender !== bar?.webContents) return;
@@ -4122,7 +4135,17 @@ async function startListening(requested, automatic) {
     capture: !compositor,
     rate: client.rate || 24000,
     live: liveVoiceWanted(),
+    sound: computerSoundWanted(),
   };
+}
+// Off by default: the AI also hears what this computer plays, like a video or
+// a game, while voice is on. Only an AI that listens itself gets it, and only
+// where Opensky’s own voice can be left out of it (Windows and macOS).
+function computerSoundWanted() {
+  if (config.computerSound !== true || (!windows && !mac) || waylandOnly)
+    return false;
+  if (liveVoiceWanted()) return "call";
+  return hearsDirectly() ? "stream" : false;
 }
 // Two-way voice: off by default, and only on the ChatGPT sign-in for now.
 // The voice layer takes any provider with the same four methods.
@@ -4873,7 +4896,10 @@ else
     session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {
       if (waylandOnly || req.frame !== bar.webContents.mainFrame)
         return callback(null);
-      sharing.answer(callback);
+      // Sound only for the voice session that asked for it.
+      sharing.answer(callback, {
+        audio: req.audioRequested === true && voice && !!computerSoundWanted(),
+      });
     });
     overlay = windowFor("overlay", {
       focusable: false,
