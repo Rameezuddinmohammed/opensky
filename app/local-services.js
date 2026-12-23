@@ -17,6 +17,11 @@ let packaged = null;
 function usePackagedWhisper(server) {
   packaged = server;
 }
+function canPreviewSpeech(intervalMs) {
+  // The packaged server transcribes silence at startup. Use its time until
+  // a real clip gives us a better estimate. Keep neither clip.
+  return (packaged?.inferenceMs ?? 0) < intervalMs;
+}
 class WhisperUnavailable extends Error {
   constructor(
     text = "The service at {url} did not report ready. Check the whisper-server port and model.",
@@ -212,8 +217,11 @@ async function discover(provider, request = fetch, checkSpeech = true) {
   };
 }
 // Short utterances in these scripts are prone to homophones and romanization.
-// Use nouns only. An echoed hint must never be an executable command.
+// Use nouns only. An echoed hint must never be an executable command. While the
+// language is automatic there's no hint, because it pulls the clip towards its
+// own language.
 const vocabulary = {
+  en: "Chrome, Gmail, Google Docs, Excel, Slack, YouTube, Spotify, browser, tab, window, folder, desktop, spreadsheet, document, calendar, settings, button, workflow.",
   ar: "الحاسوب، الآلة الحاسبة، المتصفح، البريد، الإعدادات، التقويم.",
   hi: "डेस्कटॉप, कैलकुलेटर, ब्राउज़र, ईमेल, सेटिंग्स, कैलेंडर।",
   ja: "デスクトップ、電卓、ブラウザ、メール、設定、カレンダー。",
@@ -229,6 +237,27 @@ function timeoutError(error, signal, ms, text, tr) {
   });
 }
 const whisperTimeout = 30000;
+// Whisper normally encodes up to 30 seconds, even for a short command.
+// Keep the whole clip plus at least 512 positions of padding on slower
+// machines. Only shorten the bundled server's window for our mono PCM16.
+function speechWindow(audio) {
+  if (
+    audio.length <= 44 ||
+    audio.toString("latin1", 0, 4) !== "RIFF" ||
+    audio.toString("latin1", 8, 16) !== "WAVEfmt " ||
+    audio.readUInt32LE(16) !== 16 ||
+    audio.readUInt16LE(20) !== 1 ||
+    audio.readUInt16LE(22) !== 1 ||
+    audio.readUInt32LE(24) !== 16000 ||
+    audio.readUInt16LE(34) !== 16 ||
+    audio.toString("latin1", 36, 40) !== "data" ||
+    audio.readUInt32LE(40) !== audio.length - 44
+  )
+    return;
+  // One position per 20 ms at 16 kHz.
+  const positions = Math.max(1024, Math.ceil((audio.length - 44) / 640) + 512);
+  if (positions < 1500) return String(positions);
+}
 // Whisper's own default for a stretch it shouldn't trust: likely no speech
 // and a low average token probability, or a probability so low that Whisper
 // would have decoded it again. `heard.doubtful` is true when every part of
@@ -248,12 +277,13 @@ async function transcribe(wav, request, signal, language, tr, heard) {
   const url = server
     ? await ready("whisper", request, signal)
     : endpoint("whisper");
+  const audio = Buffer.from(wav.split(",")[1], "base64");
   const form = new FormData();
-  form.append(
-    "file",
-    new Blob([Buffer.from(wav.split(",")[1], "base64")], { type: "audio/wav" }),
-    "command.wav",
-  );
+  form.append("file", new Blob([audio], { type: "audio/wav" }), "command.wav");
+  if (server?.inferenceMs >= 300) {
+    const size = speechWindow(audio);
+    if (size) form.append("audio_ctx", size);
+  }
   form.append("response_format", heard ? "verbose_json" : "json");
   form.append("temperature", "0");
   // Decode once. Retrying at higher temperatures mostly happens on noise, takes
@@ -269,14 +299,18 @@ async function transcribe(wav, request, signal, language, tr, heard) {
     signal,
     AbortSignal.timeout(whisperTimeout),
   ]);
-  const timeout = (error) =>
-    timeoutError(
+  const timeout = (error) => {
+    if (server && !signal.aborted && error?.name === "TimeoutError")
+      server.inferenceMs = whisperTimeout;
+    return timeoutError(
       error,
       signal,
       whisperTimeout,
       "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.",
       tr,
     );
+  };
+  const started = performance.now();
   const res = await request(url + "/inference", {
     method: "POST",
     body: form,
@@ -302,6 +336,7 @@ async function transcribe(wav, request, signal, language, tr, heard) {
   if (requestSignal.aborted) throw timeout(requestSignal.reason);
   const text = data?.text;
   if (typeof text !== "string") throw Error("Missing local transcript.");
+  if (server) server.inferenceMs = performance.now() - started;
   if (heard) {
     const parts = Array.isArray(data.segments) ? data.segments : [];
     heard.doubtful = parts.length > 0 && parts.every(doubtfulPart);
@@ -317,10 +352,12 @@ async function transcribe(wav, request, signal, language, tr, heard) {
 module.exports = {
   WhisperUnavailable,
   usePackagedWhisper,
+  canPreviewSpeech,
   studioId,
   endpoint,
   localModel,
   ready,
+  whisperReady,
   discover,
   localSetup,
   studioModel,

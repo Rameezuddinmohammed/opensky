@@ -1,6 +1,6 @@
 # Linux and Omarchy
 
-The 0.9.9 Linux x64 downloads support **X11** and **Omarchy with Hyprland** on one active display. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). Run it as your regular user.
+The 0.9.10 Linux x64 downloads support **X11**, and **Omarchy with Hyprland** on one active display. On X11 with several displays, Opensky works on the one you’re using. You can also use the [GNOME desktop portal on Wayland](#gnome-on-wayland) or try a limited local mode on [niri and Sway](#niri-and-sway). Run it as your regular user.
 
 ## 1. Install the desktop tools
 
@@ -23,7 +23,7 @@ For the tray icon, your desktop needs a status notifier host. To save an API key
 
 ## 2. Install Opensky
 
-Download the Linux x64 AppImage or tar.gz archive and `SHA256SUMS` from [Opensky 0.9.9](https://github.com/saadkamal/opensky/releases/tag/v0.9.9). From your downloads folder, verify the file you downloaded.
+Download the Linux x64 AppImage or tar.gz archive and `SHA256SUMS` from [Opensky 0.9.10](https://github.com/saadkamal/opensky/releases/tag/v0.9.10). From your downloads folder, verify the file you downloaded.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
@@ -36,8 +36,8 @@ Check that the exact filename you downloaded shows `OK`. Choose one installation
 Keep the AppImage in a writable directory. Run these commands from that directory.
 
 ```sh
-chmod +x Opensky-0.9.9-linux-x64.AppImage
-./Opensky-0.9.9-linux-x64.AppImage
+chmod +x Opensky-0.9.10-linux-x64.AppImage
+./Opensky-0.9.10-linux-x64.AppImage
 ```
 
 The AppImage keeps itself up to date if it’s in a folder you can write to. Once a day, it gets new versions from GitHub and installs them when you quit. A message tells you before the first check. You can turn it off under **Settings → More → Updates**, or choose **Check for updates** there or in the tray. For the Omarchy bindings below, use the full path to the AppImage in place of `opensky`.
@@ -48,8 +48,8 @@ If your distribution can’t run AppImages, unpack the archive and link the exec
 
 ```sh
 mkdir -p ~/.local/opt ~/.local/bin
-tar -xzf Opensky-0.9.9-linux-x64.tar.gz -C ~/.local/opt
-ln -s ~/.local/opt/Opensky-0.9.9-linux-x64/opensky ~/.local/bin/opensky
+tar -xzf Opensky-0.9.10-linux-x64.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/Opensky-0.9.10-linux-x64/opensky ~/.local/bin/opensky
 ~/.local/bin/opensky
 ```
 
@@ -66,6 +66,10 @@ Hyprland can intercept Ctrl + Space and Esc. Run `omarchy menu keybindings --pri
 
 If Opensky is outside your `PATH`, use the absolute path in both bindings. Try the stop shortcut before asking a model to control your desktop.
 
+**Check the screen on Hyprland or X11.** When setup offers **Check screen**, press it to test one picture locally. Opensky discards the picture. You can also use **Settings → Access → Check my computer**. On Hyprland, use one active display and make sure `hyprctl` and `grim` are available.
+
+**Type in a native Wayland app on Hyprland.** In an app running through XWayland, `wtype` can enter different characters. Open the target app in Wayland mode or type that step yourself. Leave Opensky’s own bar on XWayland. While a native Wayland app has focus, click **Allow** to approve a step. The X11 approval shortcut won’t reach that window.
+
 ## GNOME on Wayland
 
 Open the AppImage or run `opensky` from the extracted archive. Install the portal dependencies listed above first.
@@ -78,11 +82,13 @@ Opensky asks GNOME for permission through the desktop portal. It doesn’t need 
 
 **Set a shortcut.** GNOME doesn’t let Opensky register Ctrl + Space. In GNOME **Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts**, add one that runs `opensky`, and another that runs `opensky --stop`. Use the full path if it isn’t in your `PATH`.
 
-**Take back control.** Move the mouse, click or press any key while Opensky works.
+**Take back control.** Click or press any key while Opensky works. Moving the mouse doesn’t interrupt it, except during a click.
 
-Opensky waits for GNOME to confirm the pointer position before clicking. Recording requires an exact match between the selected display and the source Electron offers. If the match is missing or ambiguous, recording stops.
+Opensky waits for GNOME to confirm the pointer position before clicking. Questions, marks and recordings need exactly one Electron display that matches the one you chose in position and size. Opensky allows for larger text and scaled monitors, where the two count in different units. If the match is missing or ambiguous, it stops.
 
 **Typing in other languages.** GNOME can only press keys on your active keyboard layout. For other characters, Opensky pastes the text and then puts your clipboard back. If you copy something in the meantime, it keeps your new copy. If it can’t save what’s on the clipboard first, it doesn’t paste.
+
+**If typing pauses while something moves.** GNOME doesn’t say which window has the keyboard, so Opensky makes sure the whole shared screen still looks the same before it types. A video or animation anywhere on it can pause the request. Pause the video, then choose **Carry on**.
 
 **If Electron reports a sandbox error**, keep the sandbox enabled. Ask your system administrator to check the sandbox policy for your installation.
 
@@ -121,7 +127,7 @@ For a desktop launcher that works while Opensky is closed, save `~/.local/share/
 Type=Application
 Name=Opensky
 Comment=Control your desktop by voice or text
-Exec=/home/you/Applications/Opensky-0.9.9-linux-x64.AppImage
+Exec=/home/you/Applications/Opensky-0.9.10-linux-x64.AppImage
 Icon=opensky
 Terminal=false
 ```
@@ -141,11 +147,13 @@ For niri or Sway, use the four commands [above](#niri-and-sway). On other suppor
 | `type Hello` | The word “Hello” appears in the document when focus returns. |
 | `scroll down` | Point at a scrollable page and check that it moves. |
 
-If you use display scaling, check that the pointer lands where you expect. **Stop if a click is off target.** On Linux, Opensky can detect pointer movement during a task but can’t reliably detect when you start typing.
+If you use display scaling, check that the pointer lands where you expect. **Stop if a click is off target.** On Linux, Opensky can’t reliably detect when you start typing. Press **Stop** or click the bar first.
 
 ## If something doesn’t work
 
 - **The AppImage prints `dlopen(): error loading libfuse.so.2`.** It couldn’t load the FUSE library. You can [verify the Linux archive](#2-install-opensky) and [run the tar.gz version](#targz-with-manual-updates) without mounting an AppImage.
+
+- **Opensky starts but no window opens on Hyprland.** Try starting it with `opensky --ozone-platform=x11` (or pass the same flag to the AppImage). Opensky normally selects X11 before opening windows. This flag makes the choice at launch. Keep the Chromium sandbox enabled.
 
 - **The bar or pointer is misplaced.** The bar uses XWayland for positioning. On Hyprland, Opensky reads the display size and cursor position with `hyprctl` and moves the pointer with the Lua dispatcher. See [Omarchy bindings](https://github.com/basecamp/omarchy/blob/master/config/hypr/bindings.lua) and [Hyprland dispatchers](https://wiki.hypr.land/configuring/core/dispatchers/).
 - **Typing, clicking or capture fails.** On Hyprland, `wtype` sends keystrokes, `wlrctl` handles clicks and scrolling, and `grim` captures screenshots. Screen recording uses Electron and may require desktop portal support.

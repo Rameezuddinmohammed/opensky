@@ -1,12 +1,19 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter, once } = require("node:events");
+const fs = require("node:fs");
 const { PassThrough } = require("node:stream");
 const { spawn, spawnSync } = require("node:child_process");
-const { createAdapter, createKeys } = require("../app/controls/windows");
+const {
+  createAdapter,
+  createKeys,
+  helperPath,
+} = require("../app/controls/windows");
 const { Guard } = require("../app/controls/guard");
 const { Access } = require("../app/controls/platform");
 
+// Windows has the compiler, so its tests always use the current source.
+const helper = require("../scripts/windows-helper").build();
 const window = "a".repeat(64);
 const control = {
   id: "b".repeat(64),
@@ -52,16 +59,12 @@ test("Windows returns only visible control metadata and filters sensitive labels
   const child = bridge();
   const result = child.adapter.snapshot();
   const { file, args, options } = child.command;
-  assert.match(file, /\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$/i);
+  assert.equal(file, helperPath());
   assert.equal(options.windowsHide, true);
   assert.equal(options.shell, false);
-  assert.ok(args.includes("-NoProfile"));
-  assert.ok(args.includes("-NonInteractive"));
-  assert.ok(!args.at(-1).includes("Add-Type -AssemblyName"));
-  assert.match(options.env.PSModulePath, /WindowsPowerShell\\v1\.0\\Modules$/i);
-  assert.equal(options.env.OPENAI_API_KEY, undefined);
-  assert.equal(options.env.OPENSKY_CUSTOM_API_KEY, undefined);
-  assert.ok(!args.join(" ").includes(control.name));
+  // A name or a request must never show up in the list of processes.
+  assert.deepEqual(args, []);
+  assert.deepEqual(Object.keys(options.env).sort(), ["SystemRoot", "WINDIR"]);
   assert.deepEqual(child.lines, [JSON.stringify({ self: process.pid })]);
   child.send({
     window,
@@ -361,64 +364,39 @@ test("Windows bounds unresponsive helpers and doesn't take silence for a no", as
   }
 });
 
-// Send a real newline-delimited request. Stop just before the first desktop
-// call so the test exercises the compiler and both directions of the pipe
-// even on a runner with no active foreground window.
+// Antivirus programs stop an app that starts PowerShell and compiles code while
+// it runs. Everything here must come ready-made beside the app.
+test("reading Windows buttons starts one ready-made program", () => {
+  const at = (root) => helperPath("x64", root + "\\app\\controls");
+  assert.equal(
+    at("C:\\Programs\\Opensky\\resources\\app.asar"),
+    "C:\\Programs\\Opensky\\resources\\controls\\opensky-controls.exe",
+  );
+  assert.equal(
+    at("C:\\code\\opensky"),
+    "C:\\code\\opensky\\vendor\\controls\\win-x64\\opensky-controls.exe",
+  );
+  const code = fs.readFileSync(require.resolve("../app/controls/windows"));
+  assert.doesNotMatch(String(code), /powershell|Add-Type|csc\.exe/i);
+});
+
+// The real program, but it never gets to look at a window.
 test(
-  "Windows compiles the fixed UIA script offline",
+  "the Windows helper says it's ready and refuses an unknown caller",
   { skip: process.platform !== "win32" },
-  async () => {
-    const child = bridge();
-    const pending = child.adapter.snapshot();
-    child.close(1);
-    await pending;
-    const { file, args, options } = child.command;
-    const line = child.lines[0];
-    const source = args.at(-1);
-    const foreground = "$view = [ActiveWindow]::new($request.self)";
-    assert.ok(source.includes(foreground));
-    const probe = source
-      .replace(
-        "$wpf =",
-        "[Console]::Error.WriteLine('loading assemblies')\n$wpf =",
-      )
-      .replace(
-        "Import-Module -Name",
-        "[Console]::Error.WriteLine('loading utility module')\nImport-Module -Name",
-      )
-      .replace(
-        "Add-Type -ReferencedAssemblies",
-        "[Console]::Error.WriteLine('compiling')\nAdd-Type -ReferencedAssemblies",
-      )
-      .replace(
-        "$line = [Console]::ReadLine()",
-        "[Console]::Error.WriteLine('reading input')\n$line = [Console]::ReadLine()",
-      )
-      // Both the persistent reader and the one-shot request use this call.
-      .replaceAll(
-        foreground,
-        `$writer.WriteLine([ActiveWindow].Name + ':' + $request.self)
-exit 0`,
-      );
-    assert.ok(!probe.includes(foreground));
-    const result = spawnSync(file, [...args.slice(0, -1), probe], {
-      ...options,
-      stdio: "pipe",
-      input: line + "\n",
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-    assert.equal(
-      result.status,
-      0,
-      [result.error?.code, result.stderr, result.stdout]
-        .filter(Boolean)
-        .join("\n"),
-    );
-    assert.deepEqual(result.stdout.trim().split(/\r?\n/), [
-      '"ready"',
-      "ActiveWindow:" + process.pid,
-    ]);
+  () => {
+    const ask = (input) => {
+      const { status, stdout } = spawnSync(helper, [], {
+        input,
+        encoding: "utf8",
+        timeout: 15_000,
+      });
+      return [status, stdout.trim()];
+    };
+    assert.deepEqual(ask('{"self":0}\n'), [1, '"ready"']);
+    assert.deepEqual(ask('{"self":0,"at":{"x":1,"y":1}}\n'), [1, '"ready"']);
+    assert.deepEqual(ask("not a request\n"), [1, ""]);
+    assert.deepEqual(ask(""), [0, ""]);
   },
 );
 
@@ -571,14 +549,15 @@ test("a maximized Windows window can have invisible borders outside the shared d
     for (const [answer, expected] of [
       [maximized, false],
       [{ ...focus, frame: display }, false],
-      // Missing evidence, different outer bounds, an outlying field or a
-      // visible window straddling displays still mean an ambiguous target.
-      [{ ...focus, frame: outer }, null],
-      [{ ...maximized, visible: null }, null],
-      [{ ...maximized, outer: { ...outer, x: -19 } }, null],
+      // A window can hang over the edge a little, as on a single display. The
+      // box with the keys can't, and neither can half of the window.
+      [{ ...focus, frame: outer }, false],
+      [{ ...maximized, visible: null }, false],
+      [{ ...maximized, outer: { ...outer, x: -19 } }, false],
+      [{ ...maximized, visible: { ...visible, x: -1 } }, false],
       [{ ...maximized, field: { ...focus.field, x: -1 } }, null],
-      [{ ...maximized, visible: { ...visible, x: -1 } }, null],
-      [{ ...maximized, visible: { ...visible, width: 0 } }, null],
+      [{ ...focus, frame: { ...visible, x: 2000 }, field: null }, null],
+      [{ ...focus, frame: { ...visible, x: 1900 }, field: null }, false],
       [{ ...maximized, frame: null }, null],
       [null, null],
       [{ ...focus, frame: { ...display, x: 3840 }, field: null }, true],
@@ -592,7 +571,7 @@ test("a maximized Windows window can have invisible borders outside the shared d
   }
 });
 
-test("a Windows state check uses the ready helper without starting PowerShell again", async () => {
+test("a Windows state check uses the ready helper without starting another one", async () => {
   const { adapter: reader, children } = await ready(keys());
   const [child] = children;
   const cold = bridge({ reader });
@@ -817,6 +796,70 @@ test("Windows stops starting a helper that never answers", async () => {
   }
   assert.equal(children.length, 3);
   adapter.dispose();
+});
+
+test("Windows limits repeated early failures across focus, search and one-shot checks", async () => {
+  for (const reason of ["exit", "throw", "denied"]) {
+    let attempts = 0;
+    const startup = { failures: 0 };
+    const start = () => {
+      attempts++;
+      if (reason === "throw") throw Error("Could not start");
+      const child = bridge();
+      queueMicrotask(() => {
+        if (reason === "denied")
+          child.emit("error", Object.assign(Error(), { code: "EACCES" }));
+        child.close(1);
+      });
+      return child;
+    };
+    const reader = createKeys(start, undefined, startup);
+    const adapter = createAdapter(start, {
+      startup,
+      reader,
+      names: createKeys(start, 30_000, startup),
+    });
+    assert.equal(await reader.warm(), false);
+    assert.equal(await adapter.snapshot({ named: true }), null);
+    assert.equal(await adapter.snapshot(), null);
+    assert.equal(await adapter.matches(target), false);
+    assert.equal(await adapter.press(target), false);
+    assert.equal(await reader.warm(), false);
+    assert.equal(attempts, 3, reason);
+  }
+});
+
+test("Windows counts failed starts once and excludes Stop and an unavailable target", async () => {
+  const children = [];
+  const adapter = createAdapter(() => {
+    const child = bridge();
+    children.push(child);
+    return child;
+  });
+  for (const result of ["fail", "fail", "cancel", "ready", "fail", "ready"]) {
+    const stop = new AbortController();
+    const before = children.length;
+    const request = adapter.snapshot({ signal: stop.signal });
+    assert.equal(children.length, before + 1, result);
+    const child = children.at(-1);
+    if (result === "cancel") stop.abort();
+    if (result === "ready") child.stdout.write('"ready"\r\n');
+    if (result === "fail") child.stdin.emit("error", Error("pipe closed"));
+    child.close(1);
+    assert.equal(await request, null);
+  }
+});
+
+test("a denied Windows helper launch never authorizes a pointer fallback", async () => {
+  for (const code of ["EACCES", "EPERM"]) {
+    for (const method of ["matches", "press"]) {
+      const child = bridge();
+      const result = child.adapter[method](target);
+      child.emit("error", Object.assign(Error(), { code }));
+      assert.equal(await result, false);
+      assert.equal(child.lines.length, 1);
+    }
+  }
 });
 
 test("Windows reuses its named search helper but reads a fresh window for every workflow check", async () => {

@@ -1,4 +1,5 @@
 const { firstProbe, probeEvery, lastProbe, maxProbes } = require("./early");
+const { canPreviewSpeech } = require("./local-services");
 // The renderer sends 20 ms mono PCM16 blocks at the provider’s native rate.
 function wave(data, rate = 24000) {
   const h = Buffer.alloc(44);
@@ -39,6 +40,7 @@ const backgroundRatio = 4;
 const backgroundWindow = 25;
 const backgroundWindows = 2;
 const steadyRatio = 2;
+const clearSpeech = 4096 ** 2;
 class Background {
   constructor() {
     this.level = 0;
@@ -65,8 +67,22 @@ class Background {
     )
       this.level = low;
   }
+  // Four times the room, but never more than clear speech, or nobody could
+  // make a spoken “stop” heard in a loud room. A room about as loud as clear
+  // speech needs a little more than itself, or no request would end. From the
+  // original Opensky's very loud room fix.
   loud(value) {
-    return value > Math.max(minimumPower, this.level * backgroundRatio);
+    const { level } = this;
+    return (
+      value >
+      Math.max(
+        minimumPower,
+        Math.min(
+          level * backgroundRatio,
+          Math.max(clearSpeech, level * 1.7 ** 2),
+        ),
+      )
+    );
   }
 }
 // A voice has a pitch: the sound repeats every 2.5 to 14 ms. Hiss, fans,
@@ -105,12 +121,12 @@ function pitch(data, before, rate) {
   const voiced = best > 0.5 && (best - dip > 0.25 || best > 0.99);
   return { voiced, samples: x.subarray(x.length - count) };
 }
-function noTranscript(client) {
+function noTranscript(client, pending) {
   // Clear any provisional words so they don't look like an accepted command.
   client.partial?.("");
   const ignored = client.speech?.ignored;
   if (ignored && client.ignored) return client.ignored(ignored);
-  if (client.missed) return client.missed();
+  if (client.missed) return client.missed(!!pending?.brief);
   const message = "Whisper didn’t recognize a command. Try again or type it.";
   client.done(client.tr?.(message) ?? message);
 }
@@ -124,9 +140,26 @@ const finishedBlocks = 35;
 // Speech starts with at least this many blocks with a pitch among the last
 // few loud ones.
 const voicedBlocks = 3;
+// Updates on the words come every this many blocks.
+const previewBlocks = 15;
+// Less sound than this, without any words in it, wasn't somebody speaking.
+const briefBlocks = 15;
+// A computer that needs this many milliseconds for a clip has none to spare for
+// guesses that the next word throws away.
+const slow = 600;
+// What belongs to the clip being spoken now, kept when a sound during the work
+// turns out to be words and takes over.
+const clipState = [
+  ...["parts", "active", "loud", "quiet", "attempts", "partialBlocks", "sound"],
+  ...["pending", "partialRequest", "waiting", "wordless", "late"],
+  ...["skipPreviews", "voiced", "before", "probe", "probes", "probedAt"],
+  ...["agreed", "started"],
+];
 const bits = (n) => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1) + ((n >> 3) & 1);
 class Speech {
-  constructor(start, submit, prepare, rate = 24000) {
+  // `working` says whether an earlier request is still under way.
+  constructor(start, submit, prepare, rate = 24000, working = () => false) {
+    this.working = working;
     this.rate = rate;
     // With direct audio there are no words yet to tell if this is a whole
     // command. Only a known local shortcut can take the shorter path.
@@ -137,6 +170,7 @@ class Speech {
     // Keep what the room sounds like across requests.
     this.background = new Background();
     this.before = new Float32Array(0);
+    this.late = [];
     this.reset();
   }
   // `complete` says whether these words are a whole built-in command. It must
@@ -196,19 +230,44 @@ class Speech {
     this.pending = null;
   }
   discardPartial() {
-    this.partialRequest?.controller.abort();
+    if (!this.partialRequest) return;
+    // Cancelling the response doesn't guarantee the server stopped working.
+    // Give the rest of this utterance to the final transcript.
+    this.skipPreviews = true;
+    this.partialRequest.controller.abort();
     this.partialRequest = null;
   }
+  // Turn what was said so far into text, and note how long that took.
+  async read(signal, final = false) {
+    // Whisper can make up words for a clip that is only the room.
+    if (!this.sound) return "";
+    const started = performance.now();
+    const audio = wave(Buffer.concat(this.parts), this.rate);
+    const text = await this.listen(audio, signal, final);
+    this.took = performance.now() - started;
+    return text?.trim();
+  }
+  // Whether there's time to transcribe words while they're still being said.
+  get quick() {
+    const every = previewBlocks * 20;
+    return !(this.took >= every) && canPreviewSpeech(every);
+  }
   startPartial() {
-    if (!this.onPartial || this.parts.length < 12 || this.parts.length > 150)
+    if (!this.onPartial || this.parts.length < 12) return;
+    // The work under way waits for this one, so it's worth the time anywhere.
+    if (
+      !this.undecided &&
+      (this.skipPreviews || this.parts.length > 150 || !this.quick)
+    )
       return;
     const controller = new AbortController();
     const request = { controller };
     this.partialRequest = request;
-    this.listen(wave(Buffer.concat(this.parts), this.rate), controller.signal)
+    this.read(controller.signal)
       .then((text) => {
-        if (this.partialRequest === request && text && text.trim())
-          this.onPartial(text.trim());
+        if (this.partialRequest !== request) return;
+        this.heard(text);
+        if (text) this.onPartial(text);
       })
       .catch(() => {})
       .finally(() => {
@@ -259,11 +318,7 @@ class Speech {
     const controller = new AbortController();
     const pending = { controller, last };
     this.pending = pending;
-    pending.result = this.listen(
-      wave(Buffer.concat(this.parts), this.rate),
-      controller.signal,
-      true,
-    )
+    pending.result = this.read(controller.signal, true)
       .then(
         (text) => (pending.text = text),
         (error) => (pending.error = error),
@@ -271,6 +326,7 @@ class Speech {
       .then(() => {
         pending.settled = true;
         if (this.pending === pending) {
+          this.heard(pending.text);
           this.decide();
           // Still the same pause: the AI can start on these words while
           // the pause confirms them. It acts only if they're the final ones.
@@ -279,6 +335,7 @@ class Speech {
             this.guess &&
             this.active &&
             !this.held &&
+            !this.waiting &&
             !this.started &&
             !pending.stale &&
             pending.text?.trim()
@@ -287,8 +344,43 @@ class Speech {
             this.guess(pending.text.trim());
           }
         }
+        const clip = this.late.find((late) => late.pending === pending);
+        if (clip) this.arrive(clip);
         return pending.text;
       });
+  }
+  // A sound during a request could be a door or a new instruction. The work
+  // goes on until there are words, but no new step starts before that.
+  get unclear() {
+    return this.undecided || this.late.some(({ wordless }) => !wordless);
+  }
+  get undecided() {
+    return this.waiting && !this.wordless;
+  }
+  heard(text) {
+    if (!this.waiting) return;
+    this.wordless = !text;
+    if (!text) return;
+    this.waiting = false;
+    this.interject();
+  }
+  // The new instruction takes over. start() forgets every clip, and the person
+  // may still be speaking.
+  interject() {
+    const clip = {};
+    for (const name of clipState) clip[name] = this[name];
+    this.pending = this.partialRequest = this.probe = null;
+    this.late = [];
+    this.start();
+    for (const name of clipState) this[name] = clip[name];
+  }
+  // A clip that ended before it was turned into text. If that failed, nobody
+  // knows what was said. It could have been “stop”.
+  arrive(clip) {
+    this.late = this.late.filter((late) => late !== clip);
+    if (!clip.pending.text && !clip.pending.error) return;
+    this.interject();
+    this.submit(clip.audio, clip.pending, null);
   }
   // The shortest pause is over. A whole command ends the request. Anything
   // else gives the speaker time to go on.
@@ -312,13 +404,13 @@ class Speech {
   // sending anything.
   hold(on = true) {
     this.held = on === true;
-    if (this.held) this.heard = 0;
+    if (this.held) this.heardHeld = 0;
   }
   // Letting go sends what was said at once. Returns "sent", or "cancelled"
   // when nothing was said, or null when no hold is open.
   letGo() {
     if (!this.held) return null;
-    const said = this.active && this.heard >= onsetBlocks;
+    const said = this.active && this.heardHeld >= onsetBlocks;
     this.held = false;
     if (said) {
       this.end();
@@ -330,17 +422,31 @@ class Speech {
   end() {
     this.held = false;
     if (this.pending?.stale) this.discardTranscript();
+    const { waiting, wordless } = this;
+    if (waiting && !this.pending) this.hear(true);
     // The submitted turn now owns cancellation of the local request.
     const { pending, started } = this;
     this.pending = null;
     const audio = wave(Buffer.concat(this.parts), this.rate);
-    this.reset();
+    if (pending) pending.brief = this.sound < briefBlocks;
+    this.clear();
+    if (waiting) {
+      const clip = { audio, pending, wordless };
+      this.late.push(clip);
+      if (pending.settled) this.arrive(clip);
+      return;
+    }
     // Local transcription may still be running and may never need a picture.
     // Leave Stop in reach until the request actually asks for the screen.
     if (!this.recognize) this.prepare?.();
     this.submit(audio, pending, started);
   }
   reset() {
+    this.clear();
+    for (const { pending } of this.late) pending.controller.abort();
+    this.late = [];
+  }
+  clear() {
     this.discardTranscript();
     this.discardPartial();
     this.discardProbe();
@@ -356,13 +462,16 @@ class Speech {
     this.voiced = 0;
     this.quiet = 0;
     this.active = false;
-    this.held = false;
+    this.held = this.waiting = this.wordless = false;
+    this.sound = 0;
+    this.skipPreviews = false;
   }
   // While the shortcut is held, the request starts with the first sound and
   // only letting go ends it. No first step starts early, because the keys that
   // are held down would join anything it types.
   pushHeld(loud) {
-    if (loud) this.heard++;
+    if (loud) this.heardHeld++;
+    if (loud) this.sound++;
     if (!this.active) {
       const prefix = this.parts;
       this.start();
@@ -379,6 +488,15 @@ class Speech {
       this.startPartial();
     }
     if (this.parts.length >= 1500) this.end();
+  }
+  // The room got louder while a clip was open: the clip began with the room
+  // itself. Keep only what stands out from it, and a moment before that.
+  settle() {
+    this.room = this.background.level;
+    const clear = this.parts.map((part) => this.background.loud(power(part)));
+    const first = clear.findIndex((loud, i) => loud && clear[i + 1]);
+    this.parts = this.parts.slice(first < 0 ? -14 : Math.max(0, first - 14));
+    this.sound = clear.filter(Boolean).length;
   }
   push(bytes) {
     const data = Buffer.from(bytes);
@@ -400,13 +518,26 @@ class Speech {
         ((1 << onsetBlocks) - 1);
       if (this.loud >= onsetBlocks && bits(this.voiced) >= voicedBlocks) {
         const prefix = this.parts;
-        this.start();
+        // During work, a sound only takes over once Whisper finds words in it.
+        // The work can end while its last interruption is still being read.
+        this.waiting =
+          !!this.recognize && (this.working() || this.late.length > 0);
+        if (!this.waiting) this.start();
         this.parts = prefix;
         this.active = true;
         this.partialBlocks = 0;
+        this.sound = onsetBlocks;
+        this.room = this.background.level;
       }
     } else {
       this.loud = loud ? this.loud + 1 : 0;
+      if (loud) this.sound++;
+      // A hum that was there before the room was known can open a clip. Once
+      // the room is known, count again what stood out from it. With nothing
+      // left, Whisper never hears the clip and nobody is told about a miss.
+      if (this.background.level > this.room) this.settle();
+      // Until something stands out from the room, keep only a moment of it.
+      else if (!this.sound && this.parts.length > 14) this.parts.shift();
       const limit = this.recognize ? thinkingBlocks : this.pauseBlocks;
       // Ignore brief noises in the middle of a pause. Near the end there
       // isn't time to distinguish a noise from the start of the next word,
@@ -418,10 +549,12 @@ class Speech {
           this.quiet >= limit - onsetBlocks);
       if (talking) this.discardTranscript();
       else if (loud && this.pending) this.pending.stale = true;
-      if (!loud) this.discardPartial();
+      if (!loud && !this.undecided) this.discardPartial();
       if (talking && !this.partialRequest) {
         this.partialBlocks++;
-        if (this.partialBlocks >= 15) {
+        // Find out sooner whether to stop the work under way.
+        const enough = this.undecided && this.quick ? 8 : previewBlocks;
+        if (this.partialBlocks >= enough) {
           this.partialBlocks = 0;
           this.startPartial();
         }
@@ -449,7 +582,7 @@ class Speech {
         this.recognize &&
         this.quiet === this.pauseBlocks - 7 &&
         this.parts.length <= (this.guess ? 500 : 150) &&
-        this.attempts < 2
+        this.attempts < (this.took > slow ? 1 : 2)
       ) {
         this.attempts++;
         this.hear(false);

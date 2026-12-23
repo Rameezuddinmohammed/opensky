@@ -19,7 +19,7 @@ const {
 const { View, desktopTool } = require("./zoom");
 const { complete } = require("./complete");
 const { ready, transcribe } = require("./local-services");
-const { instructions } = require("./realtime");
+const { quickInstructions: instructions } = require("./realtime");
 const { Speech, noTranscript, holds, heardAside } = require("./speech");
 const { earlyHooks, settleEarly, earlyNote } = require("./early");
 const { takeProviderEnvironment } = require("./providers");
@@ -214,6 +214,13 @@ const same = (text) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
+// Newer models call desktop from a script, which gets the result as one string:
+// a few lines of text and then the picture as a data URL. The model only sees
+// what the script passes on. Without this it looks at nothing, and asks for the
+// same screen again.
+const codeInstructions = `
+If you call desktop from code, make one call per script and always show its whole result, exactly like this: const r = await tools.desktop({ steps: [ … ] }); for (const line of String(r).split("\\n")) line.startsWith("data:image/") ? image(line) : text(line);`;
+
 class Subscription {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
@@ -243,6 +250,7 @@ class Subscription {
       },
       this.prepare,
       this.rate,
+      this.working,
     );
     if (this.localVoice) {
       this.shortcuts ??= new LocalCommands();
@@ -309,7 +317,8 @@ class Subscription {
       environments: [],
       baseInstructions:
         instructions +
-        " Only use the desktop function. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests.",
+        " Only use the desktop function. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests." +
+        codeInstructions,
       developerInstructions: this.preferences || null,
       dynamicTools: [
         {
@@ -360,7 +369,7 @@ class Subscription {
       this.voiceTurn = null;
       if (!text) {
         this.dropGuess();
-        return noTranscript(this);
+        return noTranscript(this, pending);
       }
       this.partial?.(text);
       if (early) {

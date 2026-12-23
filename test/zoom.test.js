@@ -75,12 +75,16 @@ function chat(steps, id) {
 test("model tools need a known effect on every step before the first action", async () => {
   for (const effect of [undefined, null, "unknown", 0]) {
     const { callbacks, log } = setup();
-    const client = new CustomGateway("", callbacks, async () =>
-      chat([click, { action: "press", text: "Enter", effect }], "bad"),
-    );
+    const requests = [];
+    const client = new CustomGateway("", callbacks, async (_, init) => {
+      requests.push(init);
+      return chat([click, { action: "press", text: "Enter", effect }], "bad");
+    });
     await client.ask("Select the item and continue");
     assert.deepEqual(log.actions, []);
-    assert.deepEqual(log.errors, ["The model sent an invalid response."]);
+    // It's asked once for a fresh list. The same answer again pauses.
+    assert.equal(log.errors.length, 1);
+    assert.equal(requests.length, 2);
     client.close();
   }
   // A built-in command does not come from the model's tool protocol.

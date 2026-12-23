@@ -159,6 +159,7 @@ class LocalVision {
       (audio, pending, early) => this.ask(null, audio, pending, early),
       this.prepare,
       this.rate,
+      this.working,
     );
     this.speech.useLocalTranscription(
       (audio, signal, heard) =>
@@ -274,7 +275,7 @@ class LocalVision {
         this.status("Transcribing locally…");
         text = await this.speech.transcript(audio, signal, pending);
         if (signal.aborted) return;
-        if (!text) return noTranscript(this);
+        if (!text) return noTranscript(this, pending);
         this.partial?.(text);
         if (early) {
           // The first step already started while the person was talking.
