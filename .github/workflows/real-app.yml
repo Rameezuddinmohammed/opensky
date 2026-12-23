@@ -59,6 +59,8 @@ jobs:
           exit $status
       - name: Windows arrows, typing and focus in local windows
         if: runner.os == 'Windows'
+        env:
+          OPENSKY_ARROW_SOURCE: ${{ github.repository }}
         shell: bash
         run: |
           node scripts/run-window.js windows-arrows

@@ -22,8 +22,6 @@ while ($watch.Elapsed.TotalSeconds -lt 60) {
 $firstWindow = if ($window) { [int]$watch.Elapsed.TotalMilliseconds } else { $null }
 # Let it settle, then measure a quiet stretch.
 Start-Sleep -Seconds 10
-$before = (& $all | Measure-Object -Property TotalProcessorTime -Sum).Sum
-if (-not $before) { $before = 0 }
 $cpuStart = (& $all | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum
 Start-Sleep -Seconds $IdleSeconds
 $procs = & $all

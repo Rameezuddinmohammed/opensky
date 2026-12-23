@@ -30,6 +30,28 @@ test("the foreground arrow fixture runs only in trusted Windows CI", () => {
     assert.throws(() => checkRunner({ ...host, env: { ...env, ...change } }));
   assert.throws(() => checkRunner({ ...host, platform: "darwin" }));
   assert.throws(() => checkRunner({ ...host, arch: "arm64" }));
+  // The owner's fork runs it from its own branches, never from a pull request.
+  const fork = "Rameezuddinmohammed/opensky";
+  const own = {
+    ...env,
+    GITHUB_REPOSITORY: fork,
+    OPENSKY_ARROW_SOURCE: fork,
+    GITHUB_EVENT_NAME: "push",
+    GITHUB_REF: "refs/heads/claude/test-pass",
+  };
+  checkRunner({ ...host, env: own });
+  checkRunner({
+    ...host,
+    env: { ...own, GITHUB_EVENT_NAME: "workflow_dispatch" },
+  });
+  for (const change of [
+    { GITHUB_EVENT_NAME: "pull_request" },
+    { GITHUB_EVENT_NAME: "pull_request_target" },
+    { OPENSKY_ARROW_SOURCE: "someone/opensky" },
+    { GITHUB_REPOSITORY: "someone/opensky" },
+    { RUNNER_ENVIRONMENT: "self-hosted" },
+  ])
+    assert.throws(() => checkRunner({ ...host, env: { ...own, ...change } }));
 });
 
 // No Electron window, real driver, native library or input.

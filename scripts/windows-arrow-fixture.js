@@ -5,18 +5,23 @@ const { setTimeout: wait } = require("node:timers/promises");
 // and pushes to main. Refuse before starting Electron and again in its child.
 function checkRunner({ platform, arch, env }) {
   const repo = "saadkamal/opensky";
+  // The fork runs it only from its own branches, never from a pull request.
+  const fork = "Rameezuddinmohammed/opensky";
   assert(
     platform === "win32" &&
       arch === "x64" &&
       env.GITHUB_ACTIONS === "true" &&
       env.RUNNER_ENVIRONMENT === "github-hosted" &&
       env.RUNNER_OS === "Windows" &&
-      env.GITHUB_REPOSITORY === repo &&
-      env.OPENSKY_ARROW_SOURCE === repo &&
-      ((env.GITHUB_EVENT_NAME === "push" &&
-        env.GITHUB_REF === "refs/heads/main") ||
-        (env.GITHUB_EVENT_NAME === "pull_request" &&
-          env.GITHUB_BASE_REF === "main")),
+      ((env.GITHUB_REPOSITORY === repo &&
+        env.OPENSKY_ARROW_SOURCE === repo &&
+        ((env.GITHUB_EVENT_NAME === "push" &&
+          env.GITHUB_REF === "refs/heads/main") ||
+          (env.GITHUB_EVENT_NAME === "pull_request" &&
+            env.GITHUB_BASE_REF === "main"))) ||
+        (env.GITHUB_REPOSITORY === fork &&
+          env.OPENSKY_ARROW_SOURCE === fork &&
+          ["push", "workflow_dispatch"].includes(env.GITHUB_EVENT_NAME))),
     "Native input requires a trusted GitHub-hosted Windows job.",
   );
 }
