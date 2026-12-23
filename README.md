@@ -364,6 +364,7 @@ npm start
 | `npm run pack`                 | Build and inspect an unpacked app for this OS.                                                                                          |
 | `npm run dist`                 | Build installers and archives for your platform.                                                                                        |
 | `npm run test:local -- ollama` | [Test a local model](docs/latency.md#local-models) on the sample screenshots.                                                           |
+| `npm run arena`                | Run the 13 [Skydive-Arena tasks](docs/arena.md) against Opensky in your browser and keep the scores.                                    |
 
 If you try Opensky on a new desktop, I’d love to hear which shortcuts worked and whether the clicks landed where you expected. [Report a bug](https://github.com/saadkamal/opensky/issues/new?template=bug.yml) or [find your way around the code](CONTRIBUTING.md).
 
