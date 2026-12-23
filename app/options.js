@@ -14,6 +14,7 @@ const options = {
   thinkHarder: flag,
   comeBack: flag,
   remembers: flag,
+  talkBack: flag,
   forMe: flag,
   wakeWord: (value) =>
     typeof value === "string" &&

@@ -418,6 +418,15 @@ const pages = {
           prefs.comeBack,
           attempt((on) => set("comeBack", on)),
         ),
+      // Off by default. Spoken with a voice on this computer.
+      toggles(
+        tr("Read answers aloud"),
+        tr(
+          "When you ask by voice, answers are spoken with a voice on this computer. Say stop or press Escape to stop it, or just start talking. Its own voice is ignored.",
+        ),
+        prefs.talkBack,
+        attempt((on) => set("talkBack", on)),
+      ),
       // Off by default. Only what they ask to keep, after a yes each time.
       toggles(
         tr("Remember what I ask you to"),

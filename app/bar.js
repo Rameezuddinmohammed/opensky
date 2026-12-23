@@ -291,6 +291,8 @@ function fail(e) {
 }
 function finish({ kind, text, notice: problem }) {
   clearTimeout(startErrorTimer);
+  // Its own voice was heard: carry on as before, with nothing to show.
+  if (kind === "quiet") return show(voice ? "listening" : "idle");
   if (kind === "notice") return notice(problem);
   if (kind === "paused") return show("paused", text);
   if (kind === "missed" || kind === "note") {
@@ -345,6 +347,7 @@ function releaseDisplay() {
 }
 function reset() {
   version++;
+  hush();
   releaseDisplay();
   clearTimeout(audioTimer);
   context?.close();
@@ -729,8 +732,52 @@ function record(seconds) {
   announce(said);
   recordTimer = setInterval(tick, 500);
 }
+// Answers read aloud, with voices on this computer only. Nothing is sent
+// anywhere to be spoken.
+let speaking = 0;
+function voiceFor(language) {
+  const local = speechSynthesis.getVoices().filter((v) => v.localService);
+  const want = (language || prefs?.locale || navigator.language || "en")
+    .toLowerCase()
+    .split("-")[0];
+  return (
+    local.find((v) => v.lang.toLowerCase().startsWith(want) && v.default) ||
+    local.find((v) => v.lang.toLowerCase().startsWith(want))
+  );
+}
+function speak(lines) {
+  if (!globalThis.speechSynthesis || !Array.isArray(lines)) return;
+  const chosen = voiceFor(prefs?.language);
+  if (!chosen) return;
+  for (const line of lines) {
+    const utterance = new SpeechSynthesisUtterance(String(line));
+    utterance.voice = chosen;
+    utterance.lang = chosen.lang;
+    utterance.onstart = () => {
+      if (speaking++ === 0) sky.send("speaking", true);
+    };
+    utterance.onend = utterance.onerror = () => {
+      speaking = Math.max(0, speaking - 1);
+      if (speaking === 0 && !speechSynthesis.pending)
+        sky.send("speaking", false);
+    };
+    speechSynthesis.speak(utterance);
+  }
+}
+function hush() {
+  if (!globalThis.speechSynthesis) return;
+  speechSynthesis.cancel();
+  if (speaking) sky.send("speaking", false);
+  speaking = 0;
+}
 sky.on("ui", async (name, data) => {
   switch (name) {
+    case "speak":
+      speak(data);
+      break;
+    case "hush":
+      hush();
+      break;
     case "teach":
       teachState = data;
       teaching = !!data && !data.done && !data.error;
