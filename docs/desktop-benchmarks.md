@@ -55,3 +55,21 @@ The test checks each review, the sequence of actions and the displayed result. S
 The commands print one JSON line per case and a summary. The window test then reports the daily report and inventory cases separately. Any mismatch fails the run. A wrong action is an unexpected click or a click on a different control at that point in the sequence. A missing click also fails its case. A false pause is an interruption in a case expected to complete. The gate requires every case to pass, zero wrong actions and zero false pauses.
 
 The timing fields are in milliseconds. They cover replay after setup, including control lookups, simulated approval, and result verification. The summary gives the median and 95th percentile across scenarios. Compare repeated runs on the same machine and with the same runner. Timing is diagnostic and has no pass threshold.
+
+## Hearing where a request ends
+
+```sh
+npm run bench:voice
+```
+
+The [voice runner](../scripts/voice-bench.js) plays the two recorded commands and made-up voices through the shipped speech code in 20 ms blocks: in a quiet room, over a fan, over music, with a 0.7 s pause in the middle and as 8 s of fast speech that hardly dips. Each case runs twice, once with the voice heard on this computer (a simulated speech server answers 160 ms after it is asked) and once with the voice heard by the AI. A case passes when one request opens, holds every word and ends once. The runner also plays noise alone: steady hiss, loud hiss, typing, a bang and music. Noise passes when it opens no request. Music that is already playing when the microphone opens may open one request that closes within 3 s, and the runner reports that separately.
+
+The summary gives the median time from the last word to the end of the request. It is measured on the simulated clock, so it is the same on every machine. Add `--app ../other-checkout/app` to run the same cases against another version.
+
+## Recovering from a model's mistake
+
+```sh
+npm run bench:loop
+```
+
+The [loop runner](../scripts/loop-bench.js) plays a scripted AI through the Chat Completions client that DeepSeek, OpenRouter, Vercel, TrustedRouter, Anthropic and custom endpoints share. The task takes three scrolls and a final answer, so four requests at best. In each case the model makes one common mistake in the middle of the task: too many steps, no steps, a place off the picture, broken JSON, two calls at once, steps written as text or an unknown tool. A case passes when the task finishes, nothing from the broken reply runs and the mistake costs one extra request. A last case repeats the same mistake and must pause without acting.

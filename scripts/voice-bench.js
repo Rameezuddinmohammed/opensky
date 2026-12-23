@@ -1,0 +1,325 @@
+// How quickly and how reliably Opensky hears where a request ends. Real
+// recorded commands and made-up voices play in 20 ms blocks through the
+// shipped speech code, alone and over noise. Nothing is sent anywhere, and
+// no microphone, key or speech server is needed.
+//
+//   npm run bench:voice
+//   npm run bench:voice -- --app ../other-checkout/app   (compare a version)
+//   npm run bench:voice -- --json                          (one line per case)
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
+
+const args = process.argv.slice(2);
+const option = (name) => {
+  const at = args.indexOf(name);
+  return at === -1 ? undefined : args[at + 1];
+};
+const appDir = path.resolve(option("--app") || path.join(__dirname, "../app"));
+const { Speech } = require(path.join(appDir, "speech.js"));
+
+const rate = 16000;
+const size = rate / 50;
+const block = 20;
+const seconds = (s) => new Float32Array(Math.round(s * rate));
+let seed = 7;
+const random = () =>
+  ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
+
+function recording(name) {
+  const data = readFileSync(
+    path.join(__dirname, "../test/fixtures", name + ".pcm"),
+  );
+  const x = new Float32Array(data.length / 2);
+  for (let i = 0; i < x.length; i++) x[i] = data.readInt16LE(i * 2);
+  return x;
+}
+function hiss(s, level) {
+  const x = seconds(s);
+  for (let i = 0; i < x.length; i++) x[i] = level * random();
+  return x;
+}
+function typing(s, level) {
+  const x = seconds(s);
+  for (let t = 0; t < x.length; t += Math.round(rate * 0.12))
+    for (let k = 0; k < rate * 0.008 && t + k < x.length; k++)
+      x[t + k] = level * random() * Math.exp(-k / (rate * 0.002));
+  return x;
+}
+function chord(s, level) {
+  const x = seconds(s);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate;
+    x[i] =
+      level *
+      (Math.sin(2 * Math.PI * 220 * t) +
+        Math.sin(2 * Math.PI * 277 * t) +
+        Math.sin(2 * Math.PI * 330 * t));
+  }
+  return x;
+}
+// A voice that rises and falls between syllables. `floor` is how far it dips:
+// 0 goes silent between syllables, 0.6 hardly dips, like fast speech.
+function voice(s, level, floor = 0) {
+  const x = seconds(s);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / rate;
+    const syllable =
+      floor + (1 - floor) * Math.max(0, Math.sin(2 * Math.PI * 4 * t));
+    let sum = 0;
+    for (let h = 1; h <= 8; h++) sum += Math.sin(2 * Math.PI * 140 * h * t) / h;
+    x[i] = level * syllable * sum;
+  }
+  return x;
+}
+function join(...parts) {
+  const x = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) x.set(p, (at += p.length) - p.length);
+  return x;
+}
+function mix(a, b) {
+  const x = Float32Array.from(a);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) x[i] += b[i];
+  return x;
+}
+function pcm(x, n) {
+  const data = Buffer.alloc(size * 2);
+  for (let i = 0; i < size; i++) {
+    const v = Math.round(x[n * size + i] ?? 0);
+    data.writeInt16LE(Math.max(-32768, Math.min(32767, v)), i * 2);
+  }
+  return data;
+}
+
+// The local speech server is simulated. It answers `transcribeMs` after it
+// is asked, like a real one: nothing before the first word, the first word
+// while the person is still talking, and all the words once they've stopped.
+async function listen({
+  sound,
+  words = "",
+  whole,
+  local,
+  speechStart = Infinity,
+  speechEnd = Infinity,
+  transcribeMs = 160,
+}) {
+  const heard = { starts: [], ends: [] };
+  let now = 0;
+  const waiting = [];
+  const said = (at) =>
+    at < speechStart * 1000 + 300
+      ? ""
+      : at < speechEnd * 1000
+        ? words.split(" ")[0]
+        : words;
+  const speech = new Speech(
+    () => heard.starts.push(now),
+    () => heard.ends.push(now),
+    () => {},
+    rate,
+  );
+  if (local)
+    speech.useLocalTranscription(
+      (audio, signal) =>
+        new Promise((resolve, reject) => {
+          const text = said(now);
+          const job = { at: now + transcribeMs, resolve: () => resolve(text) };
+          waiting.push(job);
+          signal?.addEventListener("abort", () => {
+            waiting.splice(waiting.indexOf(job), 1);
+            reject(Error("aborted"));
+          });
+        }),
+      null,
+      (text) => whole && text === words,
+    );
+  const blocks = Math.floor(sound.length / size);
+  for (let n = 0; n < blocks; n++) {
+    now = n * block;
+    for (const job of waiting.filter((j) => j.at <= now)) {
+      waiting.splice(waiting.indexOf(job), 1);
+      job.resolve();
+    }
+    // Let answers arrive between blocks, as they would on a real clock.
+    await new Promise(setImmediate);
+    speech.push(pcm(sound, n));
+  }
+  return heard;
+}
+
+const command = recording("stop-listening");
+const report = recording("daily-report");
+const quiet = (s) => seconds(s);
+const tail = 4;
+// `speechStart` and `speechEnd` are when the words start and stop, in seconds.
+const cases = [
+  {
+    name: "short command, quiet room",
+    sound: join(quiet(1), command, quiet(tail)),
+    speechStart: 1,
+    speechEnd: 1 + command.length / rate,
+    words: "Stop listening",
+    whole: true,
+  },
+  {
+    name: "short command over a fan",
+    sound: mix(
+      hiss(1 + command.length / rate + tail + 2, 600),
+      join(quiet(2), command, quiet(tail)),
+    ),
+    speechStart: 2,
+    speechEnd: 2 + command.length / rate,
+    words: "Stop listening",
+    whole: true,
+  },
+  {
+    name: "short command over music",
+    sound: mix(
+      chord(2 + command.length / rate + tail, 900),
+      join(quiet(2), command, quiet(tail)),
+    ),
+    speechStart: 2,
+    speechEnd: 2 + command.length / rate,
+    words: "Stop listening",
+    whole: true,
+  },
+  {
+    name: "longer request, quiet room",
+    sound: join(quiet(1), report, quiet(tail)),
+    speechStart: 1,
+    speechEnd: 1 + report.length / rate,
+    words: "Run workflow daily report",
+    whole: false,
+  },
+  {
+    name: "request with a 0.7 s pause in the middle",
+    sound: join(quiet(1), report, quiet(0.7), command, quiet(tail)),
+    speechStart: 1,
+    speechEnd: 1 + (report.length + command.length) / rate + 0.7,
+    words: "Run workflow daily report. Stop listening",
+    whole: false,
+  },
+  {
+    name: "8 s of fast speech that hardly dips, over a fan",
+    sound: mix(
+      hiss(1 + 8 + tail, 600),
+      join(quiet(1), voice(8, 2500, 0.6), quiet(tail)),
+    ),
+    speechStart: 1,
+    speechEnd: 9,
+    words: "A long request read out quickly without a breath",
+    whole: false,
+  },
+];
+const noise = [
+  ["steady hiss", hiss(10, 2000)],
+  ["loud hiss", hiss(10, 8000)],
+  ["typing", typing(10, 20000)],
+  ["a bang", join(quiet(1), hiss(0.5, 20000), quiet(3))],
+  ["music alone", chord(10, 1500)],
+];
+
+function median(list) {
+  if (!list.length) return null;
+  const s = list.toSorted((a, b) => a - b);
+  return (s[Math.floor((s.length - 1) / 2)] + s[Math.floor(s.length / 2)]) / 2;
+}
+
+async function main(log = console.log) {
+  const rows = [];
+  for (const local of [true, false])
+    for (const c of cases) {
+      const heard = await listen({ ...c, local });
+      const speechStart = Math.round(c.speechStart * 1000);
+      const speechEnd = Math.round(c.speechEnd * 1000);
+      // The request that holds the words is the last one to open before
+      // the words end; anything that opened and closed before the first
+      // word was noise.
+      const opened = heard.starts.filter((t) => t <= speechEnd);
+      const start = opened.at(-1);
+      const end = heard.ends.find((t) => start !== undefined && t >= start);
+      const after = heard.ends.filter((t) => t > speechStart);
+      rows.push({
+        case: c.name,
+        voice: local ? "on this computer" : "heard by the AI",
+        started: start !== undefined,
+        endedOnce: after.length === 1,
+        cutOff: end !== undefined && end < speechEnd - 100,
+        endMs: end === undefined ? null : end - speechEnd,
+        noiseStarts: heard.starts.filter((t) => t < speechStart - 300).length,
+      });
+    }
+  // Noise that opens a request sends it to be heard, which costs a call.
+  // Music already playing when the microphone opens may open one short
+  // request before it becomes the background (PRODUCT.md, "Sound that isn’t you"); more
+  // than that, or one that stays open, is a failure.
+  const falseStarts = [];
+  const brief = [];
+  for (const [name, sound] of noise) {
+    const heard = await listen({ sound, local: true });
+    const open = heard.starts.map((t, i) => (heard.ends[i] ?? Infinity) - t);
+    const row = { case: name, noise: true, opened: open.length, openMs: open };
+    if (open.length === 1 && open[0] < 3000) brief.push(name);
+    else if (open.length) falseStarts.push(name);
+    rows.push(row);
+  }
+  if (args.includes("--json")) for (const row of rows) log(JSON.stringify(row));
+  const speech = rows.filter((r) => !r.noise);
+  const missed = speech.filter((r) => !r.started || !r.endedOnce);
+  const cut = speech.filter((r) => r.cutOff);
+  const summary = {
+    app: path.relative(process.cwd(), appDir) || ".",
+    cases: speech.length,
+    heardCorrectly: speech.length - missed.length - cut.length,
+    missedOrSplit: missed.map((r) => `${r.case} (${r.voice})`),
+    cutOff: cut.map((r) => `${r.case} (${r.voice})`),
+    falseStarts,
+    openedBriefly: brief,
+    noiseBeforeWords: rows.reduce((n, r) => n + (r.noiseStarts ?? 0), 0),
+    medianEndMs: {
+      "on this computer": median(
+        speech
+          .filter((r) => r.voice === "on this computer" && !r.cutOff)
+          .map((r) => r.endMs)
+          .filter((n) => n !== null),
+      ),
+      "heard by the AI": median(
+        speech
+          .filter((r) => r.voice === "heard by the AI" && !r.cutOff)
+          .map((r) => r.endMs)
+          .filter((n) => n !== null),
+      ),
+    },
+  };
+  if (!args.includes("--json")) {
+    for (const r of speech)
+      log(
+        `${r.started && r.endedOnce && !r.cutOff ? "ok  " : "FAIL"} ${r.voice.padEnd(17)} ${r.case}: ${
+          r.endMs === null
+            ? "never ended"
+            : r.cutOff
+              ? `cut off ${-r.endMs} ms before the end`
+              : `ended ${r.endMs} ms after the last word`
+        }`,
+      );
+    for (const [name] of noise)
+      log(
+        `${falseStarts.includes(name) ? "FAIL" : "ok  "} noise only        ${name}: ${
+          falseStarts.includes(name)
+            ? "started listening"
+            : brief.includes(name)
+              ? "opened once briefly, then ignored"
+              : "ignored"
+        }`,
+      );
+  }
+  log(JSON.stringify(summary));
+  return summary;
+}
+
+if (require.main === module)
+  main().then((s) => {
+    if (s.missedOrSplit.length || s.cutOff.length || s.falseStarts.length)
+      process.exitCode = 1;
+  });
+module.exports = { main, listen };
