@@ -40,37 +40,101 @@ function drawLine(el, x, y, w, h) {
   svg.innerHTML = '<line x2="100%" y2="100%"/>';
   el.append(svg);
 }
+const svgNS = "http://www.w3.org/2000/svg";
+function shape(el, markup) {
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", "100%");
+  svg.setAttribute("height", "100%");
+  svg.innerHTML = markup;
+  el.append(svg);
+}
+// From its tail at x, y to its head at x + w, y + h, in any direction. The
+// head is drawn as two strokes, so it reads at any angle and on any page.
+function drawArrow(el, x, y, w, h) {
+  const pad = 14;
+  const left = Math.min(x, x + w) - pad;
+  const top = Math.min(y, y + h) - pad;
+  place(el, left, top, Math.abs(w) + 2 * pad, Math.abs(h) + 2 * pad);
+  const tail = { x: x - left, y: y - top };
+  const head = { x: x + w - left, y: y + h - top };
+  const angle = Math.atan2(head.y - tail.y, head.x - tail.x);
+  const wing = (turn) =>
+    `${head.x - 16 * Math.cos(angle + turn)},${head.y - 16 * Math.sin(angle + turn)}`;
+  shape(
+    el,
+    `<polyline points="${tail.x},${tail.y} ${head.x},${head.y}"/>` +
+      `<polyline points="${wing(0.5)} ${head.x},${head.y} ${wing(-0.5)}"/>`,
+  );
+}
+// A ring a little outside the area it circles, as a pen would draw it.
+function drawCircle(el, x, y, w, h) {
+  drawBox(el, x, y, w, h);
+  shape(el, '<ellipse cx="50%" cy="50%" rx="48%" ry="46%"/>');
+}
 // Opensky's own pointer, the peak of its logo. The tip is the exact place. It
-// glides there from where it last was, and dips as it presses.
-let peak;
+// glides there from where it last was, on the curve and at the speed that
+// cursor-motion.js works out, and dips as it presses.
+let peak, peakAt, glide;
+// Without frames to draw on (or with reduced motion), it goes straight there.
+const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") ?? {
+  matches: true,
+};
+function placePeak({ x, y }) {
+  peak.style.transform = `translate(${x}px, ${y}px)`;
+  peakAt = { x, y };
+}
 function movePointer(step, pixel) {
-  const { x, y } = overlayPoint(step, pixel);
-  const at = `translate(${x}px, ${y}px)`;
+  const to = overlayPoint(step, pixel);
   if (!peak?.isConnected) {
     peak = document.createElement("div");
     peak.innerHTML =
       '<svg viewBox="12 20 102 80"><path d="M18 87 65 29q4-5 7 1l37 57-38-24z"/></svg>';
     peak.className = "pointer";
+    // The script moves it, frame by frame.
+    peak.style.transition = "none";
     document.body.append(peak);
     // The first time, it comes up from a little below.
-    peak.style.transform = at + " translate(40px, 60px)";
-    void peak.offsetWidth;
+    placePeak({ x: to.x + 40, y: to.y + 60 });
   }
   peak.className = step.slow ? "pointer slow" : "pointer";
-  peak.style.transform = at;
+  if (glide) cancelAnimationFrame(glide);
+  const from = peakAt;
+  const ms = Number.isFinite(step.ms) ? step.ms : 220;
+  if (still.matches || ms <= 0 || !from) return placePeak(to);
+  const start = performance.now();
+  const frame = (now) => {
+    const t = (now - start) / ms;
+    placePeak(t >= 1 ? to : glidePoint(from, to, t));
+    if (t < 1) glide = requestAnimationFrame(frame);
+  };
+  glide = requestAnimationFrame(frame);
 }
+// As it presses, a ring spreads from the tip, so the click is easy to see.
 function tapPointer() {
   if (!peak) return;
   peak.classList.remove("tap");
   void peak.offsetWidth;
   peak.classList.add("tap");
+  if (!peakAt || still.matches) return;
+  const ring = document.createElement("div");
+  ring.className = "press-ring";
+  ring.style.left = peakAt.x + "px";
+  ring.style.top = peakAt.y + "px";
+  ring.addEventListener("animationend", () => ring.remove());
+  document.body.append(ring);
 }
-sky.on("clear", () => document.body.replaceChildren());
+// A drawing the person asked to keep stays until they clear the drawings.
+sky.on("clear", (what) => {
+  if (what?.drawings) return document.body.replaceChildren();
+  for (const el of [...document.body.children])
+    if (!el.classList.contains("kept")) el.remove();
+});
 sky.on("mark", (s, pixel) => {
   if (s.action === "pointer") return movePointer(s, pixel);
   if (s.action === "tap") return tapPointer();
   if (s.action === "numbers") {
-    document.body.replaceChildren();
+    for (const el of [...document.body.children])
+      if (!el.classList.contains("kept")) el.remove();
     for (const [i, { x, y }] of s.points.entries()) {
       const badge = add("number");
       badge.style.left = x + "px";
@@ -80,6 +144,7 @@ sky.on("mark", (s, pixel) => {
     return;
   }
   const el = add(s.action);
+  if (s.keep) el.classList.add("kept");
   const { x, y } = overlayPoint(s, pixel);
   if (s.action === "label") {
     place(el, x, y, 0, 0);
@@ -88,6 +153,8 @@ sky.on("mark", (s, pixel) => {
   const w = ((s.w || 0) * innerWidth) / 1000;
   const h = ((s.h || 0) * innerHeight) / 1000;
   if (s.action === "line") drawLine(el, x, y, w, h);
+  else if (s.action === "arrow") drawArrow(el, x, y, w, h);
+  else if (s.action === "circle") drawCircle(el, x, y, w, h);
   else drawBox(el, x, y, w, h);
   if (s.text) placeCaption(el, s.text);
 });

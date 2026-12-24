@@ -60,7 +60,7 @@ function soundWake() {
       disabled: !prefs.soundTaught,
     },
   ];
-  const state = teachState;
+  const state = teachState?.voice ? null : teachState;
   const status = !state
     ? ""
     : state.error
@@ -96,6 +96,73 @@ function soundWake() {
       ),
     ),
     teach,
+    status && h("p.tip", { role: "status" }, status),
+  );
+}
+// Only my voice: they read five sentences, and it acts only on a voice that
+// sounds like theirs. Off until they teach it and turn it on.
+function myVoice() {
+  const state = teachState?.voice ? teachState : null;
+  const status = !state
+    ? ""
+    : state.error
+      ? state.error
+      : state.done
+        ? tr("Learned. Turn it on to ignore other voices.")
+        : tr("Read this aloud, {heard} of {of}: “{line}”", {
+            heard: (state.heard || 0) + 1,
+            of: state.of || 5,
+            line: state.line || "",
+          });
+  const listening = !!state && !state.done && !state.error;
+  return h(
+    "div",
+    null,
+    toggles(
+      tr("Only answer my voice"),
+      prefs.voiceTaught
+        ? tr(
+            "Other voices, like a TV or someone nearby, are ignored. It can be wrong, mostly with very short or quiet speech. A word or two, like Stop, always gets through.",
+          )
+        : tr("Teach it your voice first."),
+      prefs.onlyMyVoice,
+      attempt((on) => set("onlyMyVoice", on)),
+      { disabled: !prefs.voiceTaught },
+    ),
+    prefs.voiceTaught &&
+      choices(
+        tr("How strict"),
+        [
+          {
+            value: "relaxed",
+            title: tr("Relaxed"),
+            detail: tr("Rarely misses you"),
+          },
+          { value: "balanced", title: tr("Balanced") },
+          {
+            value: "strict",
+            title: tr("Strict"),
+            detail: tr("Rarely lets others in"),
+          },
+        ],
+        prefs.voiceStrictness || "relaxed",
+        attempt((value) => set("voiceStrictness", value)),
+      ),
+    btn(
+      "sec",
+      prefs.voiceTaught ? tr("Teach it again") : tr("Teach my voice"),
+      quietly(async () => {
+        const done = await sky.invoke("teachVoice");
+        if (done) applyPrefs(done);
+      }),
+      { disabled: listening || teaching },
+    ),
+    tip(
+      tr(
+        "It works on speech turned into text on {here}, and in dictation. What it learns is a few numbers about how you sound, kept on {here}.",
+        { here: here() },
+      ),
+    ),
     status && h("p.tip", { role: "status" }, status),
   );
 }
@@ -699,6 +766,7 @@ const pages = {
           attempt((on) => set("forMe", on)),
         ),
       prefs.voice && prefs.hears === "here" && prefs.forMe && wakeWord(),
+      prefs.voice && myVoice(),
       prefs.voice && soundWake(),
     ];
   },
@@ -897,11 +965,19 @@ const pages = {
           prefs.oneWindow,
           attempt((on) => set("oneWindow", on)),
         ),
-      toggles(
-        tr("Slower mouse"),
-        tr("So you can follow along"),
-        prefs.slow,
-        attempt((on) => set("slow", on)),
+      choices(
+        tr("Opensky’s pointer speed"),
+        [
+          {
+            value: "slow",
+            title: tr("Slow"),
+            detail: tr("So you can follow along"),
+          },
+          { value: "balanced", title: tr("Balanced") },
+          { value: "fast", title: tr("Fast") },
+        ],
+        prefs.cursorSpeed || "balanced",
+        attempt((value) => set("cursorSpeed", value)),
       ),
       prefs.controlNames &&
         prefs.provider !== "minicpm" &&

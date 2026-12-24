@@ -128,6 +128,12 @@ const { addressed, kind } = require("./addressed");
 const { laterAsk, Later } = require("./later");
 const { memoryCommand, addNote, forgetNote } = require("./memory");
 const { planLine } = require("./agent-steps");
+const { Dictation, wantsDictation } = require("./dictation");
+const { Speech } = require("./speech");
+const voiceprint = require("./voiceprint");
+const { cursorSpeed, glideTime } = require("./cursor-motion");
+const { screenNamed, onlySwitch } = require("./screen-names");
+const { isDrawing, wantsClearDrawing } = require("./drawing");
 const { Guides } = require("./guides");
 const { runCommand, commandResult, shellFor } = require("./run-command");
 const { Unfinished, carryOnRequest } = require("./resume");
@@ -950,6 +956,8 @@ function change(name, value) {
     throw Error("Teach your sound first.");
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
+  if (name === "onlyMyVoice" && value && !voiceprint.valid(config.voiceprint))
+    throw Error("Teach your voice first.");
   write(next);
   if (name === "oneWindow" || name === "shareControls") request = undefined;
   if (name === "automaticUpdates") updates.schedule(value);
@@ -977,6 +985,8 @@ function change(name, value) {
       "liveVoice",
       "runCommands",
       "computerSound",
+      "onlyMyVoice",
+      "voiceStrictness",
     ].includes(name)
   )
     stop();
@@ -1050,6 +1060,10 @@ function settings() {
     wakeWord: config.wakeWord || "",
     soundWake: config.soundWake || "",
     soundTaught: !!cleanTemplate(config.soundTemplate),
+    onlyMyVoice: config.onlyMyVoice === true,
+    voiceTaught: voiceprint.valid(config.voiceprint),
+    voiceStrictness: config.voiceStrictness || "relaxed",
+    cursorSpeed: cursorSpeed(config),
     // Whether the bar keeps the microphone open for that sound.
     standby: !!soundChosen(),
     claudeCode: config.claudeCode === true,
@@ -1870,15 +1884,30 @@ function watchEscape() {
       escapeTime = now;
     });
 }
+// Drawings the person asked to keep stay up through this, until they clear them.
 function clearOverlay() {
   clearTimeout(clearMarks);
   clearTimeout(pointerTimer);
   if (overlay && !overlay.isDestroyed()) {
-    marks.hide();
+    if (!keptDrawings) marks.hide();
     if (pointing) overlay.setContentProtection(false);
     pointing = false;
     overlay.webContents.send("clear");
   }
+}
+let keptDrawings = 0;
+const drawingCleared = () =>
+  clearDrawings()
+    ? tr("Cleared the drawing.")
+    : tr("There’s no drawing on the screen.");
+function clearDrawings() {
+  const had = keptDrawings;
+  keptDrawings = 0;
+  if (overlay && !overlay.isDestroyed()) {
+    overlay.webContents.send("clear", { drawings: true });
+    if (!pointing) marks.hide();
+  }
+  return had;
 }
 const sharing = createShare(async () => {
   if (windowOnly.active) return windowOnly.source();
@@ -2006,6 +2035,53 @@ function workOn(display) {
   clearOverlay();
   return true;
 }
+// "On my left screen": a request that names a screen works there, and the
+// next request that names none goes back to following the window in use.
+// "Switch to my left screen" alone keeps it there, as Settings does. Returns
+// what to say when that's all there was to do, or nothing to go on.
+function namedScreen(text) {
+  if (!manyScreens || windowOnly.active || workScreen.all().length < 2) return;
+  let current;
+  try {
+    current = shared().id;
+  } catch {
+    current = undefined;
+  }
+  const named = screenNamed(text, workScreen.all(), primary().id, current);
+  if (!named) {
+    if (workScreen.aimed != null) aimScreen(undefined);
+    return;
+  }
+  if (named.unclear)
+    return tr("Which screen? Say left or right, or its number from Settings.");
+  if (onlySwitch(text, named.phrase)) {
+    moveScreen(() => workScreen.choose(named.id));
+    refreshSettings();
+    return tr("Working on {screen} now.", { screen: screenName() });
+  }
+  aimScreen(named.id);
+}
+const aimScreen = (id) => moveScreen(() => workScreen.aim(id));
+function moveScreen(choose) {
+  const now = () => {
+    try {
+      return shared();
+    } catch {
+      return null;
+    }
+  };
+  const from = now();
+  choose();
+  if (now()?.id === from?.id) return;
+  displayVersion++;
+  left = { pictures, display: from };
+  pictures = [];
+  // An open picture, and anything read from it, is about the other screen.
+  guard.moved();
+  sharing.end();
+  ui("release");
+  clearOverlay();
+}
 // An app can open on another screen, or a link can bring a window forward there.
 // Opensky did that itself, so it goes on there, unless the person did something.
 // It never opens or clicks anything again.
@@ -2085,6 +2161,7 @@ function earFor(rate) {
 }
 ipcMain.on("standby-audio", (event, bytes) => {
   if (event.sender !== bar?.webContents || voice || setup?.trial) return;
+  if (voiceTeacher) return teachVoiceAudio(bytes);
   if (teacher) return teachAudio(bytes);
   if (!soundChosen()) return void (standbyEar = null);
   standbyEar ??= earFor(16000);
@@ -2156,6 +2233,76 @@ function teachAudio(bytes) {
   } catch (error) {
     ui("teach", { error: tr(error.message) });
   }
+}
+// Only my voice: a few numbers that describe how they sound, made from five
+// sentences they read aloud. Off unless they teach it and turn it on. The
+// numbers stay in Opensky's settings on this computer.
+let voiceTeacher = null;
+let voiceTeachTimer;
+const teachLines = [
+  "The quick brown fox jumps over the lazy dog.",
+  "Open my email and find the message from yesterday.",
+  "Scroll down a little and click the blue button.",
+  "What's the weather like this weekend?",
+  "Write a short note to say I'll be late.",
+];
+function speakerCheck() {
+  if (config.onlyMyVoice !== true || !voiceprint.valid(config.voiceprint))
+    return null;
+  const profile = config.voiceprint;
+  const strictness = config.voiceStrictness || "relaxed";
+  return (audio) => {
+    try {
+      const { samples, rate } = voiceprint.fromWave(audio);
+      return voiceprint.matches(profile, samples, rate, strictness).match;
+    } catch {
+      // A clip it can't read gets through. Whisper and the other checks
+      // still decide what it means.
+      return true;
+    }
+  };
+}
+handle("teachVoice", () => {
+  if (waylandOnly || config.voice === false)
+    throw Error("Turn on Voice first.");
+  if (voice) stop();
+  clearTimeout(voiceTeachTimer);
+  teacher = null;
+  voiceTeacher = new voiceprint.VoiceTeacher({ rate: 16000 });
+  ui("teach", { voice: true, heard: 0, of: 5, line: tr(teachLines[0]) });
+  voiceTeachTimer = setTimeout(() => {
+    if (!voiceTeacher) return;
+    voiceTeacher = null;
+    ui("teach", {
+      voice: true,
+      error: tr("Didn’t hear all five sentences. Try again."),
+    });
+  }, 90000);
+  return settings();
+});
+function teachVoiceAudio(bytes) {
+  const progress = voiceTeacher.push(bytes);
+  if (!progress) return;
+  if (!voiceTeacher.done)
+    return ui("teach", {
+      voice: true,
+      ...progress,
+      line: tr(teachLines[progress.heard]),
+    });
+  const taught = voiceTeacher;
+  voiceTeacher = null;
+  clearTimeout(voiceTeachTimer);
+  const profile = taught.result();
+  if (!profile)
+    return ui("teach", {
+      voice: true,
+      error: tr(
+        "There wasn’t enough voice in that. Try again, a little closer.",
+      ),
+    });
+  write({ ...config, voiceprint: profile });
+  refreshSettings();
+  ui("teach", { voice: true, done: true });
 }
 // Remember, forget or show what they asked to keep. Saving or removing a
 // line always waits for their yes on the bar.
@@ -2292,6 +2439,7 @@ function showLater(job) {
 }
 function stop(message = "") {
   const blocked = message && guard.blocked && guard.reason;
+  endDictation("stopped");
   dropWaiting();
   // Stop wins: the voice stops first.
   hush();
@@ -2330,6 +2478,111 @@ function stop(message = "") {
     end("notice", unsure(tr, blocked, false));
   } else if (message) problem(message);
   timings.end(message ? "paused" : "stopped");
+}
+// Dictation types what they say into the app in front, until they say to
+// stop. It needs Whisper on this computer, not the AI, and sends nothing.
+let dictation = null,
+  dictationSpeech = null,
+  dictationWanted = false;
+function askDictation() {
+  if (
+    waylandOnly ||
+    windowOnly.active ||
+    config.voice === false ||
+    !whisperLanguage(config.language)
+  )
+    return tr(
+      "Dictation needs voice on, and a language Opensky can turn into text on this computer.",
+    );
+  dictationWanted = true;
+  // The bar ends this request, then listens again for dictation.
+  setTimeout(() => {
+    if (dictationWanted && bar && !bar.isDestroyed() && !voice) ui("listen");
+  }, 300);
+  return tr("Starting dictation…");
+}
+async function startDictation(requested) {
+  dictationWanted = false;
+  if (mac) await requestMicrophone(systemPreferences, null);
+  if (requested !== epoch) return;
+  request = undefined;
+  driver.beginInput?.();
+  const target = origin();
+  const version = barFocusVersion;
+  let released = true;
+  if ((await release())?.forced)
+    released = await voiceReleased(target, version, requested);
+  if (requested !== epoch) return;
+  if (!released) {
+    stop("Paused · Click the window you want to use, then try again.");
+    return;
+  }
+  const language = languageCode(config.language);
+  const session = new Dictation({
+    // Only typed text, a line break or Backspace, into the window in front.
+    type: (steps) => act(steps, true),
+    say: ({ words }) =>
+      ui(
+        "partial",
+        tr(
+          "Dictating · {count} words. Say “stop dictation” when you’re done.",
+          {
+            count: words,
+          },
+        ),
+      ),
+  });
+  const speech = new Speech(
+    () => {},
+    (audio, pending) => dictationHeard(session, speech, audio, pending),
+    undefined,
+    16000,
+  );
+  speech.useLocalTranscription(
+    (audio, signal) => transcribe(audio, fetch, signal, language, tr),
+    null,
+  );
+  // "Only my voice" applies here too, when it's on.
+  speech.speaker = speakerCheck();
+  dictation = session;
+  dictationSpeech = speech;
+  voice = true;
+  ui("busy", false);
+  presence?.setToolTip(tr("Opensky · Dictating"));
+  watchEscape();
+  ui("partial", tr("Dictating. Say “stop dictation” when you’re done."));
+  return { capture: false, rate: 16000, live: false, sound: false };
+}
+async function dictationHeard(session, speech, audio, pending) {
+  let text;
+  try {
+    text = await speech.transcript(audio, AbortSignal.timeout(30000), pending);
+  } catch {
+    return;
+  }
+  if (dictation !== session || !session.active) return;
+  text = text?.trim();
+  if (!text) return;
+  if (spokenStop(text)) return endDictation("asked");
+  try {
+    const result = await session.heard(text);
+    if (result.stopped) endDictation("asked");
+  } catch {
+    if (dictation === session)
+      ui("partial", tr("Couldn’t type that. Click where the words should go."));
+  }
+}
+function endDictation(why) {
+  const session = dictation;
+  if (!session) return;
+  session.end(why);
+  dictation = null;
+  dictationSpeech?.reset();
+  dictationSpeech = null;
+  if (why === "stopped") return;
+  const count = session.count();
+  stop();
+  end("done", tr("Dictation off · {count} words typed", { count }));
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
@@ -2628,6 +2881,8 @@ function coverScreen() {
   const { bounds } = shared();
   const now = overlay.isVisible() && overlay.getBounds?.();
   if (now && ["x", "y"].every((k) => now[k] === bounds[k])) return;
+  // Kept drawings were about what was on the other screen.
+  if (keptDrawings) clearDrawings();
   overlay.setBounds(bounds);
   // Between displays with another scale, Windows sizes a window for the old one.
   if (windows && multiple()) overlay.setBounds(bounds);
@@ -2640,6 +2895,7 @@ function mark(s, center) {
     const bounds = monitorPixels(shared());
     sendMark(s, center ?? gridPoint(bounds, s), bounds);
   } else sendMark(s);
+  if (s.keep) keptDrawings++;
   clearTimeout(clearMarks);
   clearTimeout(pointerTimer);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
@@ -2648,18 +2904,30 @@ function mark(s, center) {
 // screenshots, or the check that nothing changed there would see it.
 let pointing = false,
   pointerTimer,
-  unseen;
+  unseen,
+  pointerAt = null;
 async function showPointer({ x, y }, point, bounds) {
   if (!overlay || overlay.isDestroyed()) return;
+  const shown = pointing;
   clearTimeout(pointerTimer);
   clearTimeout(clearMarks);
   coverScreen();
   pointing = true;
   overlay.setContentProtection(true);
   marks.show();
-  const slow = !!config.slow;
-  sendMark({ action: "pointer", x, y, slow }, windows && point, bounds);
-  await delay(slow ? 720 : 220);
+  // It glides as a hand does: longer moves take longer, at their chosen speed.
+  const speed = cursorSpeed(config);
+  const from = shown && pointerAt;
+  const distance =
+    from && point ? Math.hypot(point.x - from.x, point.y - from.y) : 0;
+  const ms = from ? glideTime(distance, speed) : glideTime(0, speed) + 100;
+  pointerAt = point || null;
+  sendMark(
+    { action: "pointer", x, y, slow: speed === "slow", ms },
+    windows && point,
+    bounds,
+  );
+  await delay(ms);
 }
 function tapPointer() {
   if (pointing) overlay.webContents.send("mark", { action: "tap" });
@@ -2806,8 +3074,7 @@ async function act(steps, localOnly = false, checkCapture, resolveStep) {
   // A click by name is only ever looked up on a fresh screen, by the Guard.
   if (steps.some(namesControl) && (localOnly || !resolveStep))
     throw Error("Unsupported action");
-  if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
-    acted = true;
+  if (!steps.every((s) => s.action === "wait" || isDrawing(s))) acted = true;
   const current = lesson;
   if (!current || current.editor)
     return runBatch(steps, localOnly, resolveStep, checkCapture);
@@ -3074,7 +3341,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
     }
     if (
       (driver.hypr && a === "open") ||
-      !["label", "line", "box", "open", "record"].includes(a)
+      (!isDrawing(s) && !["open", "record"].includes(a))
     )
       await check();
     status(doing(s));
@@ -3213,7 +3480,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
       if (guard.unverified) break;
       continue;
     }
-    if (["label", "box", "line"].includes(a)) {
+    if (isDrawing(s)) {
       mark(s);
       continue;
     }
@@ -3319,7 +3586,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
       steering = false;
       const start = await pointerRests(check);
       steering = true;
-      const frames = config.slow ? 16 : 1;
+      const frames = cursorSpeed(config) === "slow" ? 16 : 1;
       const verifyClick = a.includes("click") && !localOnly;
       if (pointerInput && visibility.park(p)) await delay(35);
       for (let i = 1; i <= frames; i++) {
@@ -3459,7 +3726,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
     // authorize a different window to receive the next step.
     if (a.includes("click") || a === "press") returned = null;
     if (a === "type") guard.wrote(s.text);
-    if (!localOnly) await delay(config.slow ? 250 : 55);
+    if (!localOnly) await delay(cursorSpeed(config) === "slow" ? 250 : 55);
     await verify();
     if (
       split &&
@@ -3518,6 +3785,8 @@ function connect() {
   // Antigravity's tool server finds this app's link next to its settings.
   if (mode === "antigravity") callbacks.userData = app.getPath("userData");
   live = new Client(key, callbacks);
+  // Off unless they teach their voice and turn it on.
+  if (live.speech) live.speech.speaker = speakerCheck();
   // Off unless they turn it on. Only words turned into text here are checked.
   if (live.speech)
     live.speech.addressee =
@@ -3936,6 +4205,19 @@ function clientCallbacks(mode) {
         request = undefined;
         return Promise.resolve(later);
       }
+      if (wantsDictation(text)) {
+        request = undefined;
+        return Promise.resolve(askDictation());
+      }
+      if (wantsClearDrawing(text)) {
+        request = undefined;
+        return Promise.resolve(drawingCleared());
+      }
+      const screenSaid = namedScreen(text);
+      if (screenSaid) {
+        request = undefined;
+        return Promise.resolve(screenSaid);
+      }
       if (learningCommand(text)) {
         request = null;
         return tr("Type workflow learning commands in the bar.");
@@ -4061,7 +4343,9 @@ function clientCallbacks(mode) {
                 })
               : why === "unsure"
                 ? tr("That wasn’t clear enough to act on, so nothing ran.")
-                : tr("That didn’t sound like it was for me, so nothing ran."),
+                : why === "voice"
+                  ? tr("That didn’t sound like your voice, so nothing ran.")
+                  : tr("That didn’t sound like it was for me, so nothing ran."),
             "missed",
           ),
     preview: () => visibility?.restore(),
@@ -4193,6 +4477,8 @@ ipcMain.on("audio", (_, bytes) => {
   if (!voice) return;
   // The chosen sound closes Opensky, even while a request is open.
   if (voiceEar?.push(bytes)) return closeBySound();
+  // Dictation has its own ears. Nothing it hears reaches the AI.
+  if (dictationSpeech) return dictationSpeech.push(bytes);
   // Connections that hear on the AI's side can't tell its voice from
   // theirs, so the microphone waits while it speaks. Escape still stops it.
   if (speakingAloud && !live?.speech && !reviewing()) return;
@@ -4235,6 +4521,7 @@ async function startListening(requested, automatic) {
   if (lesson) return;
   if (waylandOnly) throw Error(localOnlyMessage);
   if (config.voice === false) return;
+  if (dictationWanted) return startDictation(requested);
   if (!configured()) {
     setup.open("ai");
     return;
@@ -4877,6 +5164,19 @@ async function run(input, command) {
   if (later) {
     request = undefined;
     return end("done", later);
+  }
+  if (command === undefined && wantsDictation(input)) {
+    request = undefined;
+    return end("note", askDictation());
+  }
+  if (command === undefined && wantsClearDrawing(input)) {
+    request = undefined;
+    return end("done", drawingCleared());
+  }
+  const screenSaid = command === undefined && namedScreen(input);
+  if (screenSaid) {
+    request = undefined;
+    return end("done", screenSaid);
   }
   acted = false;
   if (command === undefined) numbers.clear();

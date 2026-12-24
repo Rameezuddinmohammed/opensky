@@ -20,7 +20,7 @@ const ends = new Set([
   "stopped",
 ]);
 // Marks on the screen don't count as input.
-const marks = new Set(["label", "line", "box", "wait"]);
+const marks = new Set([...require("./drawing").drawingActions, "wait"]);
 
 class Timings {
   constructor({ enabled = false, write, now = () => performance.now() } = {}) {

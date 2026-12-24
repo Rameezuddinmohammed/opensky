@@ -78,7 +78,7 @@ function inside(value, start, size, length) {
 function translate(step, crop, bounds) {
   if (step.action === "wait") return step;
   const { x, y, w, h } = crop;
-  const mark = ["box", "line"].includes(step.action);
+  const mark = ["box", "line", "arrow", "circle"].includes(step.action);
   if (
     !mark &&
     !["move", "click", "double_click", "right_click", "label"].includes(
@@ -93,8 +93,9 @@ function translate(step, crop, bounds) {
     y: y + (step.y * h) / 1000,
   };
   if (mark) {
-    point.w = Math.min((step.w * w) / 1000, 1000 - point.x);
-    point.h = Math.min((step.h * h) / 1000, 1000 - point.y);
+    // An arrow's head can be left of or above its tail.
+    point.w = Math.max(-point.x, Math.min((step.w * w) / 1000, 1000 - point.x));
+    point.h = Math.max(-point.y, Math.min((step.h * h) / 1000, 1000 - point.y));
   } else if (
     !inside(point.x, x, w, bounds?.width) ||
     !inside(point.y, y, h, bounds?.height)

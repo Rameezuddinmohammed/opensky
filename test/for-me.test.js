@@ -214,3 +214,25 @@ test("speech passes Whisper's doubt to the check", async () => {
   assert.equal(await s.transcript(audio, new AbortController().signal), "");
   assert.equal(s.ignored, "unsure");
 });
+
+test("with only my voice on, another voice becomes no words before Whisper runs", async () => {
+  let asked = 0;
+  const s = new Speech(
+    () => {},
+    () => {},
+    () => {},
+    16000,
+  );
+  s.useLocalTranscription(async () => {
+    asked++;
+    return "Open my email.";
+  });
+  s.speaker = () => false;
+  const signal = new AbortController().signal;
+  assert.equal(await s.transcript(audio, signal), "");
+  assert.equal(s.ignored, "voice");
+  assert.equal(asked, 0);
+  s.speaker = () => true;
+  assert.equal(await s.transcript(audio, signal), "Open my email.");
+  assert.equal(s.ignored, null, "a later clip starts fresh");
+});

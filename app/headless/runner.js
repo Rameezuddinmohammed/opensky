@@ -12,7 +12,7 @@ const { createOpen } = require("./open");
 
 // Both need Electron (desktop capture and the image clipboard).
 const unsupported = ["copy_region", "record"];
-const marks = ["label", "box", "line"];
+const marks = require("../drawing").drawingActions;
 
 function toScreen(bounds, { x, y }) {
   return {

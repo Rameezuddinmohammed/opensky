@@ -6,7 +6,7 @@ name: Real app
 on:
   workflow_dispatch:
   push:
-    branches: [claude/test-pass, claude/agent-skills]
+    branches: [claude/test-pass, claude/agent-skills, claude/five-more]
 
 permissions:
   contents: read

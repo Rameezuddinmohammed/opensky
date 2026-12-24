@@ -288,12 +288,23 @@ const actions = [
   "label",
   "box",
   "line",
+  "arrow",
+  "circle",
   "copy_region",
   "record",
   "wait",
 ];
 const { effects } = require("./controls/cost");
+const { drawingActions, isDrawing } = require("./drawing");
 const number = { type: "number", minimum: 0, maximum: 1000 };
+// An arrow can point left or up, so its width and height can be negative.
+const size = {
+  type: "number",
+  minimum: -1000,
+  maximum: 1000,
+  description:
+    "Width and height. For an arrow, from its tail at x, y to its head; negative points left or up.",
+};
 const maxSteps = 8;
 const tool = {
   type: "function",
@@ -314,8 +325,8 @@ const tool = {
             action: { type: "string", enum: actions },
             x: number,
             y: number,
-            w: number,
-            h: number,
+            w: size,
+            h: size,
             text: {
               type: "string",
               description:
@@ -332,6 +343,11 @@ const tool = {
             seconds: {
               type: "number",
               description: "Recording length, 1–15 seconds",
+            },
+            keep: {
+              type: "boolean",
+              description:
+                "For label, box, line, arrow or circle: stays on screen until the person clears it. Only when they ask you to draw or mark something up, and tell them that saying “clear the drawing” removes it.",
             },
             effect: {
               type: "string",
@@ -476,8 +492,10 @@ function validate(steps) {
       (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
     )
       throw Error("Record 1–15 seconds");
+    if (s.keep != null && (typeof s.keep !== "boolean" || !isDrawing(s)))
+      throw Error("Only a drawing can stay");
     if (
-      ["move", "label", "line", "box", "copy_region"].includes(a) ||
+      ["move", "copy_region", ...drawingActions].includes(a) ||
       x != null ||
       y != null
     ) {
@@ -485,7 +503,7 @@ function validate(steps) {
         throw new InvalidPosition("Invalid position");
     }
     if (
-      ["box", "line", "copy_region"].includes(a) &&
+      ["box", "line", "circle", "copy_region"].includes(a) &&
       (![w, h].every((n) => Number.isFinite(n) && n > 0) ||
         x + w > 1000 ||
         y + h > 1000)
@@ -494,6 +512,13 @@ function validate(steps) {
         throw new InvalidPosition("Invalid region");
       throw Error("Invalid region");
     }
+    if (
+      a === "arrow" &&
+      (![w, h].every(Number.isFinite) ||
+        Math.hypot(w, h) < 5 ||
+        ![x + w, y + h].every((n) => n >= 0 && n <= 1000))
+    )
+      throw Error("Invalid arrow");
   }
   return steps;
 }
