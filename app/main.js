@@ -2484,7 +2484,7 @@ function stop(message = "") {
 let dictation = null,
   dictationSpeech = null,
   dictationWanted = false;
-function askDictation() {
+async function askDictation() {
   if (
     waylandOnly ||
     windowOnly.active ||
@@ -2494,12 +2494,29 @@ function askDictation() {
     return tr(
       "Dictation needs voice on, and a language Opensky can turn into text on this computer.",
     );
+  // Without speech recognition on this computer it would listen and type
+  // nothing, so say why and don't start.
+  const missing = await ready("whisper").then(
+    () => null,
+    (error) => error,
+  );
+  if (missing) return dictationUnavailable(missing);
   dictationWanted = true;
   // The bar ends this request, then listens again for dictation.
   setTimeout(() => {
     if (dictationWanted && bar && !bar.isDestroyed() && !voice) ui("listen");
   }, 300);
   return tr("Starting dictation…");
+}
+function dictationUnavailable(error) {
+  // Run from source without the speech files, as npm start does.
+  if (!whisper && !app.isPackaged && !linux)
+    return tr(
+      "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.",
+    );
+  return error?.text
+    ? tr(error.text, { url: endpoint("whisper") })
+    : tr("Dictation couldn’t start. Check voice in Settings, then try again.");
 }
 async function startDictation(requested) {
   dictationWanted = false;
@@ -4207,7 +4224,7 @@ function clientCallbacks(mode) {
       }
       if (wantsDictation(text)) {
         request = undefined;
-        return Promise.resolve(askDictation());
+        return askDictation();
       }
       if (wantsClearDrawing(text)) {
         request = undefined;
@@ -5167,7 +5184,7 @@ async function run(input, command) {
   }
   if (command === undefined && wantsDictation(input)) {
     request = undefined;
-    return end("note", askDictation());
+    return end("note", await askDictation());
   }
   if (command === undefined && wantsClearDrawing(input)) {
     request = undefined;

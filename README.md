@@ -353,6 +353,8 @@ npm ci --ignore-scripts
 npm start
 ```
 
+On Mac and Windows, a copy started this way has no speech recognition of its own. [Add it](docs/voice-from-source.md) to use local voice and dictation.
+
 | Command                        | Purpose                                                                                                                                 |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run check`                | Check formatting and run the offline tests.                                                                                             |

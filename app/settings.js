@@ -163,6 +163,14 @@ function myVoice() {
         { here: here() },
       ),
     ),
+    // When the AI hears them directly, no speech is turned into text here,
+    // so there's nothing for it to check.
+    prefs.hears === "ai" &&
+      tip(
+        tr(
+          "Right now your AI hears you directly, so this does nothing except in dictation.",
+        ),
+      ),
     status && h("p.tip", { role: "status" }, status),
   );
 }

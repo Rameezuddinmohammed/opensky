@@ -728,6 +728,12 @@ const korean = {
   Balanced: "균형",
   Strict: "엄격하게",
   Slow: "느리게",
+  "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.":
+    "받아쓰기에는 이 컴퓨터의 음성 인식이 필요한데, 이 Opensky에는 없습니다. 추가 방법은 docs/voice-from-source.md에 있습니다. 텍스트 입력은 계속 사용할 수 있습니다.",
+  "Dictation couldn’t start. Check voice in Settings, then try again.":
+    "받아쓰기를 시작하지 못했습니다. 설정에서 음성을 확인한 뒤 다시 시도하세요.",
+  "Right now your AI hears you directly, so this does nothing except in dictation.":
+    "지금은 AI가 직접 듣고 있으므로 받아쓰기 외에는 작동하지 않습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1812,6 +1818,12 @@ const simplifiedChinese = {
   Balanced: "均衡",
   Strict: "严格",
   Slow: "慢",
+  "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.":
+    "听写需要在这台电脑上进行语音识别，但这个 Opensky 没有该功能。添加方法见 docs/voice-from-source.md。仍可输入文字。",
+  "Dictation couldn’t start. Check voice in Settings, then try again.":
+    "无法开始听写。请在设置中检查语音，然后重试。",
+  "Right now your AI hears you directly, so this does nothing except in dictation.":
+    "目前由你的 AI 直接听你说话，所以除了听写之外它不起作用。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2939,6 +2951,12 @@ const traditionalChinese = {
   Balanced: "均衡",
   Strict: "嚴格",
   Slow: "慢",
+  "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.":
+    "聽寫需要在這台電腦上進行語音辨識，但這個 Opensky 沒有此功能。新增方法請見 docs/voice-from-source.md。仍可輸入文字。",
+  "Dictation couldn’t start. Check voice in Settings, then try again.":
+    "無法開始聽寫。請在設定中檢查語音，然後再試一次。",
+  "Right now your AI hears you directly, so this does nothing except in dictation.":
+    "目前由你的 AI 直接聽你說話，所以除了聽寫之外它不會作用。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",
