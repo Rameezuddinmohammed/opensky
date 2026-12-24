@@ -35,7 +35,7 @@ Opensky is a free, open-source app for Mac, Windows and Linux. You say or type w
 
 **What it doesn’t do, on purpose**
 
-- It never runs a command on its own. An AI uses [the 14 actions](#the-14-actions). Only when you turn commands on can it ask to run one, which you see in full and allow each time ([ACT-31](#clicking-and-typing)).
+- It never runs a command on its own. An AI uses [the 16 actions](#the-16-actions). Only when you turn commands on can it ask to run one, which you see in full and allow each time ([ACT-31](#clicking-and-typing)).
 - It doesn’t work in the background on an app you can’t see. It acts on the screen in front of you.
 - It doesn’t switch to another AI by itself, and it never falls back from a private one to one in the cloud.
 - It doesn’t have an account, a server or analytics of its own.
@@ -120,7 +120,7 @@ flowchart TD
 
 **A live conversation is different.** With Gemini Live or OpenAI Realtime, the AI hears you directly. Gemini Live also gets your screen about once a second while it listens. The checks, the questions and Stop are the same. If Google supplies matching written text, the finished reply can restore missing spaces between transcription fragments. This never changes a command.
 
-### The 14 actions
+### The 16 actions
 
 An AI has one tool, called `desktop`, and these are the only things it can do with it.
 
@@ -132,7 +132,7 @@ An AI has one tool, called `desktop`, and these are the only things it can do wi
 | `scroll` | Scrolls up or down | An integer from −3,000 to 3,000. Positive scrolls down. An invalid amount stops the whole batch before the first action. |
 | `press` | Presses keys, such as Command + C | Only keys on a fixed list |
 | `type` | Types text | 5,000 characters |
-| `label`, `box`, `line` | Points something out to you | They never click |
+| `label`, `box`, `line`, `arrow`, `circle` | Points something out to you, or draws on the screen when you ask | They never click. One marked to keep stays until you clear it ([MARK-5](#pointing-things-out)) |
 | `copy_region` | Copies an image of part of the screen to the clipboard | Requires a position, width and height. Missing coordinates never mean the whole screen. |
 | `record` | Records the screen without sound | 1 to 15 seconds |
 | `wait` | Waits 400 milliseconds | |
@@ -454,6 +454,8 @@ When detecting the start of a local request, Opensky limits how much a short noi
 | **VOICE-18** | Wake and close with a sound is off by default. Choose a finger snap, a whistle, or a sound taught in three tries in Settings, or say or type “wake when I snap” or “wake when I whistle” and press Turn on. While it is on and no request is listening, the microphone stays open on this computer without noise suppression, and the sound is checked there: nothing is sent or kept, and a taught sound is stored only as a few numbers. The sound opens the bar and starts listening; while the bar is open, the same sound stops whatever is happening and closes it. A snap counts only with quiet just before and after it, so typing, talking and music don’t count. On Windows and macOS, a snap that starts within 0.35 s after or 0.12 s before a key press, mouse click or (on Windows) mouse move is ignored, so a single loud key doesn’t wake it; only the time of the last input is read, never which key. A whistle counts only as one clear tone held for 0.4 s that wavers a little, so beeps and voices don’t count. After a sound, a new one counts only a second later. “Stop waking to sounds” turns it off without asking. |
 | **VOICE-19** | When speech is turned into text on your computer, only recognized words interrupt a request that’s under way. No new step starts until it’s clear whether a sound was speech. If that can’t be found out, the request stops and the bar says why. **Stop** and Esc never wait for that. |
 | **VOICE-20** | Talk back and forth is off by default and works only with the ChatGPT sign-in. When it’s on, a voice from ChatGPT talks with you over a direct call, and a request for your screen is handed to Opensky in your words, one at a time, and runs like a typed request: the same question before anything that sends, pays, deletes or agrees, and the same **Stop** and Esc, which end the call too. While a question is open, the voice doesn’t hear you and the answer is heard on this computer. If live voice isn’t available, the plan doesn’t include it, the minutes have run out or the call drops, regular voice takes over and the bar says which. Settings shows the minutes used in the last five hours as counted on this computer. Codex runs with no tools for the call. |
+| **VOICE-21** | Dictation starts when you say or type “start dictation”, “dictate” or “type what I say”, and works only with speech turned into text on this computer. Until you say “stop dictation”, “stop typing” or “that’s all”, or press **Stop** or Esc, each sentence is typed into the window in front as you finish it; no AI hears it and no picture is taken. “Scratch that” takes back the last thing typed, “new line” and “new paragraph” break the line with Shift + Enter so a chat box doesn’t send, a few spoken marks (question mark, exclamation mark, semicolon, brackets, and period, comma or colon at the end) are written as marks, and fillers like “um” are left out. If typing fails, the bar says to click where the words should go. When it ends the bar says how many words went in. |
+| **VOICE-22** | Only answer my voice is off by default and can only be turned on after you read five sentences aloud in **Settings → Voice**. What it keeps is eleven numbers about how you sound (the average shape of your voice and its usual pitch), on this computer; no recording is kept. When it’s on, each clip is compared with them before Whisper runs, and a voice too far from yours starts nothing and the bar says it didn’t sound like you. A clip with too little voice to judge, like “stop”, always gets through. Relaxed, Balanced and Strict trade missing you against letting others in; Relaxed is the default. It works on speech turned into text on this computer, and in dictation, never on an AI that hears you directly. On recordings of six people it never saw while tuning, Relaxed shut the speaker out 5.7% of the time and let another voice in 11.3% ([how it was measured](scripts/voiceprint-eval.js)). |
 
 ### Screens
 
@@ -542,6 +544,8 @@ A live conversation can share another screen when you switch windows between req
 
 On Windows, when multiple capture sources omit display IDs, Opensky requires a different screen number for each active display. It checks the selected secondary screen against its Windows device name and pixel bounds. If the list is incomplete or ambiguous, it shares nothing.
 
+A request can name a screen: “open Gmail on my right screen”, “on screen 2”, “on the laptop screen” or “on the Dell monitor”. That request works there, and the next one that names no screen goes back to the screen you’re using. “Switch to my left screen” on its own keeps working there, the same as choosing it in Settings. Left, right, top and bottom go by where the screens are; numbers follow Settings, with the main screen first; a name is a word from what the system calls the display. When the words fit more than one screen or none, like “the top screen” beside another one, Opensky asks which instead of guessing.
+
 To keep it on one screen, choose that under **Settings → More → Screen to share until you quit**. For example, put a video editor in the middle of the second screen, select that screen and ask Opensky to press Play while you type on the first. Changing the choice ends the current session. A chosen screen never changes by itself, wherever you click or point. If Opensky needs you to choose a window, the pause names the chosen screen and gives its size as shown in Settings. Click the window you want there and choose **Carry on**.
 
 A window counts as being on a screen when more than half of it is there, and so is the box that gets the keys. If an app doesn’t say where that box is, its window decides. If it’s split more evenly between two screens, Opensky pauses. If your computer can’t say where the window is, Opensky stays on the screen it had.
@@ -570,7 +574,7 @@ On a Mac and on Windows, Opensky has its own blue pointer, so you can see where 
 
 On Windows, the pointer tip, label and click use the same physical pixel, even at 150% scaling. A change of display interrupts the action. Arrow keys include scan codes so browser apps can identify each key on press and release.
 
-On Linux there’s only one pointer, so Opensky moves yours. You can keep using the mouse while it thinks or types. Before a click or a scroll it waits until the pointer has rested for a quarter of a second, because you could be dragging something. If your hand moves the mouse during the click itself, it pauses. With **Slower mouse** on, it checks the target before the last move onto a button. That way the button can light up under the pointer without interrupting the click.
+On Linux there’s only one pointer, so Opensky moves yours. You can keep using the mouse while it thinks or types. Before a click or a scroll it waits until the pointer has rested for a quarter of a second, because you could be dragging something. If your hand moves the mouse during the click itself, it pauses. With the pointer speed at **Slow**, it checks the target before the last move onto a button. That way the button can light up under the pointer without interrupting the click.
 
 On a scaled GNOME screen, Opensky works out how far to move from a recent pointer position reported by GNOME. If GNOME has just confirmed the pointer is already on the target, Opensky skips the move. It still checks the position before clicking. If the reading is missing, too old or off target, it pauses.
 
@@ -767,6 +771,8 @@ Sometimes you want to be shown, not helped. Ask “Where do I turn on captions?�
 | Pointer with a label | One button or place |
 | Box | An area, such as a few rows |
 | Underline | A word or a number |
+| Arrow | From one place to another, in any direction |
+| Circle | Something to look at, ringed as a pen would |
 
 If you name a button exactly, Opensky looks for it on your computer first. It can look beyond the short list it uses for numbers. If the search can’t finish or there isn’t exactly one match, your AI can help locate it.
 
@@ -778,6 +784,7 @@ If you name a button exactly, Opensky looks for it on your computer first. It ca
 | **MARK-2** | Marks go away after 7 seconds, with your next request or with Stop. |
 | **MARK-3** | The local search needs one match. It can’t choose between two controls with the same name or assume the first is unique if it runs out of time or reaches a search limit. |
 | **MARK-4** | A mark doesn’t cover what it points at. |
+| **MARK-5** | When you ask Opensky to draw, circle, point an arrow or leave a note and keep it, those marks stay after the request and after the 7 seconds, through the next request and Stop, until you say or type “clear the drawing” (or erase, remove, the arrows, circles or notes). They are kept out of the pictures for the AI, and go away if Opensky moves to another screen. |
 
 ### Screens
 
@@ -913,7 +920,8 @@ Settings open inside the bar, one page at a time. If you move the bar to a short
 | **More → Instructions** | Up to 3,000 characters that go with every request | Empty |
 | **More → Screen to share until you quit** | Which display Opensky sees, marks and records on Mac, Windows or X11 with multiple displays | The screen I’m using |
 | **More → One window only** | Limit typed requests to one window on Mac, Windows or X11. Open the bar with the shortcut from that window and type `use this window` | Off |
-| **More → Slower mouse** | Moves slowly, so you can follow along | Off |
+| **More → Opensky’s pointer speed** | Slow, Balanced or Fast. Its own pointer glides as a hand does: longer moves take longer, by Fitts’s law, on a smooth curve. Slow also checks the target before the last move on Linux | Balanced |
+| **Voice → Only answer my voice** | Teach it your voice, then ignore other voices. Relaxed, Balanced or Strict | Off |
 | **More → Share button names** | Helps your AI find things. Names can include private text | Off |
 | **More → Pause when I move the mouse** | How much movement counts, during a click and before it. Linux only | Easily |
 | **More → Updates** | Automatic updates, and **Check now** | On |
@@ -1205,8 +1213,8 @@ flowchart LR
 | Where everything comes together | [main.js](app/main.js) |
 | Understanding a request | [commands.js](app/commands.js), [shortcuts.js](app/shortcuts.js), [phrases.json](app/phrases.json), [languages.js](app/languages.js), [conversation.js](app/conversation.js), [workflows.js](app/workflows.js) |
 | Checks, questions and numbers | Everything in [app/controls](app/controls) |
-| Mouse, keyboard and screen | [native.js](app/native.js), [pointer.js](app/pointer.js), [input-guard.js](app/input-guard.js), [paste.js](app/paste.js), [share.js](app/share.js), [linux.js](app/linux.js), [gnome.js](app/gnome.js), [wayland.js](app/wayland.js), [windows-apps.js](app/windows-apps.js) |
-| Voice | [audio.js](app/audio.js), [speech.js](app/speech.js), [whisper.js](app/whisper.js), [local-services.js](app/local-services.js) |
+| Mouse, keyboard and screen | [native.js](app/native.js), [pointer.js](app/pointer.js), [input-guard.js](app/input-guard.js), [paste.js](app/paste.js), [share.js](app/share.js), [screen-names.js](app/screen-names.js), [cursor-motion.js](app/cursor-motion.js), [drawing.js](app/drawing.js), [linux.js](app/linux.js), [gnome.js](app/gnome.js), [wayland.js](app/wayland.js), [windows-apps.js](app/windows-apps.js) |
+| Voice | [audio.js](app/audio.js), [speech.js](app/speech.js), [whisper.js](app/whisper.js), [local-services.js](app/local-services.js), [dictation.js](app/dictation.js), [voiceprint.js](app/voiceprint.js) |
 | Choosing an AI | [ai.js](app/ai.js), [providers.js](app/providers.js), [connections.js](app/connections.js), [connector.js](app/connector.js), [on-device.js](app/on-device.js), [download.js](app/download.js), [gateway-url.js](app/gateway-url.js) |
 | ChatGPT | [codex.js](app/codex.js) |
 | API keys and your own server | [chat-completions.js](app/chat-completions.js) and [chat-stream.js](app/chat-stream.js) are shared. Then [openai.js](app/openai.js), also for Google without live, [openrouter.js](app/openrouter.js), [vercel.js](app/vercel.js), also for your own server, [deepseek.js](app/deepseek.js), [trustedrouter.js](app/trustedrouter.js) |
@@ -1255,11 +1263,12 @@ Things we know about. [The roadmap](ROADMAP.md) says what comes next, and [the o
 | The private AI hasn’t been measured on a PC without a graphics card | [Your AI](#your-ai) |
 | The ChatGPT connector needs a try on a computer that never had it | [Your AI](#your-ai) |
 | The tile you drag into System Settings stays at the bottom of the screen. It should follow the window | [Permissions](#permissions) |
-| The cursor and highlight ring from the design aren’t built. The pointer mark does both jobs | [Pointing things out](#pointing-things-out) |
+| Only answer my voice was measured on recordings of six men at 8 kHz, not on women, children or a real room. Dictation needs speech turned into text on this computer | [Voice](#voice) |
+| Opensky’s own pointer and its press ring show only on Windows and macOS. Linux moves your pointer | [Clicking and typing](#clicking-and-typing) |
 | Plans, guides, commands and your pointer don’t reach live voice connections or a small model on this computer | [Clicking and typing](#clicking-and-typing) |
 | A desktop task can’t use a window behind the one you’re using, because Windows and macOS send keys and clicks to the window in front. Commands are the way to work in the background | [Clicking and typing](#clicking-and-typing) |
 | Numbers, and finding a button by its name, don’t work on Wayland | [Numbers](#numbers) |
-| Opensky sees just one display at a time, and needs a new picture for a window on another one. GNOME shares the display picked in its dialog. Hyprland needs a single one | [Seeing the screen](#seeing-the-screen) |
+| Opensky sees just one display at a time, and needs a new picture for a window on another one. A request can name the screen to use. GNOME shares the display picked in its dialog. Hyprland needs a single one | [Seeing the screen](#seeing-the-screen) |
 
 ## Your first day
 
