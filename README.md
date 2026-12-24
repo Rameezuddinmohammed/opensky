@@ -27,13 +27,13 @@
 
 ## Download
 
-[Opensky 0.9.10](https://github.com/saadkamal/opensky/releases/tag/v0.9.10) · [SHA-256 checksums](https://github.com/saadkamal/opensky/releases/download/v0.9.10/SHA256SUMS) · [Build from source](#build-from-source)
+[Opensky 0.9.12](https://github.com/saadkamal/opensky/releases/tag/v0.9.12) · [SHA-256 checksums](https://github.com/saadkamal/opensky/releases/download/v0.9.12/SHA256SUMS) · [Build from source](#build-from-source)
 
 | Desktop               | Download                                                                                                                                                                                                                       | First launch                                                                                                             |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/saadkamal/opensky/releases/download/v0.9.10/Opensky-0.9.10-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.10/Opensky-0.9.10-mac-arm64.zip)       | Open the DMG and drag Opensky to Applications.                                                                           |
-| Windows · x64         | [**Windows installer (.exe)**](https://github.com/saadkamal/opensky/releases/download/v0.9.10/Opensky-0.9.10-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.10/Opensky-0.9.10-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `Opensky.exe`.                                                 |
-| Linux · x64           | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.9.10/Opensky-0.9.10-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.10/Opensky-0.9.10-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./opensky`. |
+| macOS · Apple Silicon | [**Mac installer (.dmg)**](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-mac-arm64.dmg) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-mac-arm64.zip)       | Open the DMG and drag Opensky to Applications.                                                                           |
+| Windows · x64         | [**Windows installer (.exe)**](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `Opensky.exe`.                                                 |
+| Linux · x64           | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.12/Opensky-0.9.12-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./opensky`. |
 
 **The Mac and Windows downloads are signed.** Apple also notarized the Mac app and disk image.
 
@@ -352,6 +352,10 @@ node scripts/check-lockfile.js
 npm ci --ignore-scripts
 npm start
 ```
+
+On Mac and Windows, a copy started this way has no speech recognition of its own. [Add it](docs/voice-from-source.md) to use local voice and dictation.
+
+To run the real-app checks on your own PC, see [check the real app on your own PC](docs/check-on-my-pc.md).
 
 | Command                        | Purpose                                                                                                                                 |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |

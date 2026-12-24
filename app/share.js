@@ -8,7 +8,23 @@ class WorkScreen {
     this.x11 = x11;
   }
   get automatic() {
-    return this.id == null;
+    return this.id == null && this.aimed == null;
+  }
+  // A request that names a screen works there until a request names none.
+  // Returns whether that's another screen than before.
+  aim(id) {
+    const before = this.safeDisplay();
+    if (id == null) this.aimed = undefined;
+    else if (this.unique(id)) this.aimed = id;
+    else throw Error(missing);
+    return this.safeDisplay()?.id !== before?.id;
+  }
+  safeDisplay() {
+    try {
+      return this.display();
+    } catch {
+      return null;
+    }
   }
   all() {
     return this.screen.getAllDisplays?.() ?? [];
@@ -18,7 +34,7 @@ class WorkScreen {
     if (displays.length < 2 && this.automatic) return [];
     const main = this.screen.getPrimaryDisplay().id;
     return [
-      { id: "auto", selected: this.automatic },
+      { id: "auto", selected: this.id == null },
       ...displays
         .filter((d) => this.unique(d.id, displays))
         .map(({ id, label, bounds }) => ({
@@ -48,6 +64,7 @@ class WorkScreen {
     if (!this.options().some((d) => d.id === id)) throw Error(missing);
     this.id = id === "auto" ? undefined : id;
     this.followed = undefined;
+    this.aimed = undefined;
     this.disconnected = false;
   }
   // Work on this display from now on, unless the person chose one. Returns
@@ -62,8 +79,14 @@ class WorkScreen {
     // Even if the OS reuses the ID, don't share a replacement unasked.
     if (this.id === id) this.disconnected = true;
     if (this.followed === id) this.followed = undefined;
+    if (this.aimed === id) this.aimed = undefined;
   }
   display() {
+    if (this.aimed != null) {
+      const aimed = this.unique(this.aimed);
+      if (aimed) return aimed;
+      this.aimed = undefined;
+    }
     if (this.automatic)
       return this.unique(this.followed) ?? this.screen.getPrimaryDisplay();
     const found = this.unique(this.id);

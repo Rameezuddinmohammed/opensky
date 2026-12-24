@@ -86,6 +86,22 @@
   stroke-linecap: round;
   stroke-width: 4;
 }
+/* Arrows and circles are pen strokes with the same white edge as a line. */
+.arrow svg,
+.circle svg {
+  display: block;
+  filter: drop-shadow(0 0 1px var(--color-primary))
+    drop-shadow(0 0 1px var(--color-primary));
+  overflow: visible;
+}
+.arrow polyline,
+.circle ellipse {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
 .number {
   border-radius: var(--radius-control);
   display: grid;
@@ -141,6 +157,30 @@
   stroke: var(--color-primary);
   stroke-linejoin: round;
   stroke-width: 7;
+}
+/* The ring that spreads from the tip as Opensky's pointer presses. */
+.press-ring {
+  animation: press-ring 0.6s var(--ease-out) forwards;
+  border: 3px solid var(--color-sky);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px var(--color-fill),
+    0 0 30px var(--color-glow);
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  pointer-events: none;
+  position: absolute;
+  width: 40px;
+}
+@keyframes press-ring {
+  from {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
 }
 @keyframes pointer-fade {
   from {

@@ -1,7 +1,13 @@
 const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
-const { validate, local, modelTool, modelSteps } = require("./commands");
+const {
+  validate,
+  local,
+  modelTool,
+  modelSteps,
+  oneAtATime,
+} = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { isLoud } = require("./speech");
 const { google, router } = require("./gemini-wire");
@@ -483,6 +489,21 @@ class Gemini {
     if (calls.every((c) => this.seen.has(c.id))) return;
     const single = !!(turn.builtin || turn.target);
     if (single && turn.pending) return;
+    // It can also send the next call while the first one still runs. The result
+    // of the first one brings the new picture.
+    if (turn.pending && this.bind && turn.rounds + calls.length <= 20) {
+      const early = calls.filter(({ id }) => id && !this.seen.has(id));
+      turn.rounds += early.length;
+      for (const { id } of early) this.seen.add(id);
+      const results = early.map(({ id, name }) => ({
+        id,
+        name,
+        response: { output: oneAtATime },
+      }));
+      for (const message of this.wire.results(results, null, true))
+        this.send(message);
+      return;
+    }
     if (turn.pending || turn.rounds + calls.length > 20)
       throw Error("Paused. Ask to continue.");
     const ids = new Set();
@@ -498,8 +519,6 @@ class Gemini {
       ids.add(c.id);
       return modelSteps(c.args?.steps, this, single ? null : turn.invoke);
     });
-    if (this.bind && !single && batches.length > 1)
-      throw Error("Paused · Waiting for a new screen.");
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     if (
@@ -553,7 +572,8 @@ class Gemini {
         turn.observed = true;
       }
       for (const [i, steps] of batches.entries()) {
-        const skip = repeat || (i > 0 && single);
+        const later = !repeat && !single && this.bind && i > 0;
+        const skip = repeat || later || (i > 0 && single);
         let input = steps;
         if (!skip && turn.target && turn.reading) {
           const point = await turn.reading;
@@ -563,10 +583,17 @@ class Gemini {
               { action: "label", text: turn.target, ...point },
             ]);
         }
-        const output = skip
-          ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
-          : await (this.bind ? turn.invoke(input) : this.act(input));
+        const output = later
+          ? oneAtATime
+          : skip
+            ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
+            : await (this.bind ? turn.invoke(input) : this.act(input));
         if (this.turn !== turn) return;
+        if (turn.invoke?.unsent?.()) {
+          // Nothing ran, so it isn't done, and the same call isn't a repeat.
+          if (single) throw Error("Paused · The target changed. Ask again.");
+          turn.previous = null;
+        }
         results.push({
           id: calls[i].id,
           name: "desktop",

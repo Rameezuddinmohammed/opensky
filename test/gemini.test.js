@@ -1062,6 +1062,58 @@ test("a fresh tool ID cannot repeat a desktop input within a turn, but the next 
   assert.equal(actions.length, 2);
 });
 
+test("an input that wasn't sent can follow again, and a built-in one is never called done", async (t) => {
+  const { bot, actions, answers, errors } = setup(t);
+  let sent = false;
+  bot.bind = () =>
+    Object.assign(
+      async (steps) => {
+        actions.push(steps);
+        return sent ? "" : "It was not sent.";
+      },
+      { unsent: () => !sent },
+    );
+  bot.observe = async () => "";
+  const ws = await start(bot);
+  const call = async (id, step) => {
+    ws.message({
+      toolCall: {
+        functionCalls: [{ id, name: "desktop", args: { steps: [step] } }],
+      },
+    });
+    await flush();
+  };
+  const output = () =>
+    ws.sent.at(-1).toolResponse.functionResponses[0].response.output;
+  await bot.ask("Open the second result");
+  const click = { action: "click", effect: "none", x: 500, y: 500 };
+  await call("a", click);
+  assert.match(output(), /was not sent/);
+  sent = true;
+  await call("b", click);
+  assert.equal(actions.length, 2);
+  // It ran now, so the same one again is a duplicate.
+  await call("c", click);
+  assert.equal(actions.length, 2);
+  assert.match(output(), /duplicate was skipped/);
+  // The first one closes the turn that sent the call.
+  for (let i = 0; i < 2; i++)
+    ws.message({ serverContent: { turnComplete: true } });
+
+  sent = false;
+  answers.length = 0;
+  bot.audio(Buffer.alloc(640));
+  await flush();
+  ws.message({
+    serverContent: { inputTranscription: { text: "Scroll up." } },
+  });
+  ws.message({ voiceActivity: { type: "ACTIVITY_END" } });
+  await call("d", { action: "scroll", effect: "none", dy: -600 });
+  assert.equal(actions.length, 3);
+  assert.deepEqual(answers, []);
+  assert.match(errors.at(-1), /target changed/);
+});
+
 test("a final scroll transcript corrects direction, then closes the turn without a second input", async (t) => {
   const { bot, actions, answers } = setup(t);
   const ws = await start(bot);
@@ -1207,7 +1259,7 @@ test("only unique, confident, whole lines can refine a label", () => {
   assert.equal(link([...copy, ...copyLink]), null);
 });
 
-test("Gemini pairs a single tool with the exact screen and refuses parallel input", async (t) => {
+test("Gemini pairs the first tool with the exact screen and holds back parallel input", async (t) => {
   for (const multiple of [false, true]) {
     const sent = [];
     const frames = [blue, red];
@@ -1227,9 +1279,17 @@ test("Gemini pairs a single tool with the exact screen and refuses parallel inpu
     });
     await flush();
     assert.deepEqual(actions, []);
-    assert.deepEqual(sent, multiple ? [] : [{ frame: blue, steps: label }]);
-    if (multiple) assert.match(errors[0], /new screen/);
-    else assert.deepEqual(errors, []);
+    assert.deepEqual(sent, [{ frame: blue, steps: label }]);
+    assert.deepEqual(errors, []);
+    const { functionResponses } = ws.sent.find(
+      (m) => m.toolResponse,
+    ).toolResponse;
+    assert.deepEqual(
+      functionResponses.map(({ id }) => id),
+      multiple ? [call.id, "two"] : [call.id],
+    );
+    if (multiple)
+      assert.match(functionResponses[1].response.output, /^Not sent\./);
   }
 });
 
@@ -1338,4 +1398,60 @@ test("Gemini can restore missing spaces only where matching visible text confirm
   );
   assert(!status.some((s) => s.includes("private thought")));
   assert.deepEqual(actions, []);
+});
+
+test("a call that Gemini sends while another one runs is answered, not sent", async (t) => {
+  for (const provider of ["gemini", "routerlive"]) {
+    const running = Promise.withResolvers();
+    const ran = [];
+    const { bot, answers, errors } = setup(t, provider, {
+      bind: () => async (steps) => {
+        ran.push(...steps);
+        await running.promise;
+      },
+    });
+    const ws = await start(bot);
+    await bot.ask("Tick both boxes");
+    const call = (id, x) => {
+      const args = { steps: [{ action: "click", x, y: 100, effect: "none" }] };
+      ws.message(
+        bot.direct
+          ? { toolCall: { functionCalls: [{ id, name: "desktop", args }] } }
+          : {
+              type: "response.done",
+              response: {
+                status: "completed",
+                output: [
+                  {
+                    type: "function_call",
+                    call_id: id,
+                    name: "desktop",
+                    status: "completed",
+                    arguments: JSON.stringify(args),
+                  },
+                ],
+              },
+            },
+      );
+    };
+    call("one", 100);
+    await flush();
+    call("two", 900);
+    await flush();
+    const sent = JSON.stringify(ws.sent.at(-1));
+    assert.match(sent, /"two"/);
+    assert.match(sent, /Not sent\. Send one call at a time/);
+    running.resolve();
+    for (let i = 0; i < 20; i++) await flush();
+    assert.deepEqual(
+      ran.map(({ x }) => x),
+      [100],
+    );
+    assert.match(JSON.stringify(ws.sent), /"one"/);
+    assert.deepEqual([answers, errors], [[], []]);
+    // It looks at the new picture first. Then the second one goes out.
+    call("three", 900);
+    for (let i = 0; i < 20; i++) await flush();
+    assert.equal(ran.length, 2);
+  }
 });

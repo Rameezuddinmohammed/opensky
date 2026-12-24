@@ -1,7 +1,7 @@
 {
   "name": "opensky",
   "productName": "Opensky",
-  "version": "0.9.10",
+  "version": "0.9.12",
   "private": true,
   "description": "Control your desktop by voice or text",
   "author": "Saad Kamal and Opensky contributors",
@@ -21,6 +21,7 @@
     "bench:scroll": "node scripts/run-window.js check-scroll-pictures",
     "smoke:browser": "node scripts/run-window.js browser-smoke",
     "smoke": "node scripts/start.js scripts/smoke.js",
+    "check:pc": "node scripts/check-on-my-pc.js",
     "check": "prettier --check app scripts test design/*.html design/*.json package.json && node --test",
     "design": "node scripts/design.js",
     "design:screens": "node scripts/start.js scripts/design-screens.js",
@@ -44,7 +45,8 @@
     "bench:voice": "node scripts/voice-bench.js",
     "bench:rooms": "node scripts/room-check.js",
     "bench:loop": "node scripts/loop-bench.js",
-    "arena": "node scripts/arena.js"
+    "arena": "node scripts/arena.js",
+    "pick-ai": "node scripts/start.js scripts/pick-ai.js"
   },
   "build": {
     "appId": "app.opensky.desktop",

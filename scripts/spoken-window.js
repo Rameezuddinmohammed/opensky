@@ -1,9 +1,14 @@
 // The real app on a real desktop, with real clicks by a pretend person. Only the
 // speech server and the AI are stand-ins, and the microphone plays a tone. It
 // moves the mouse and types, so it refuses to run anywhere but on a fresh hosted
-// test machine.
+// test machine, or on your own PC through scripts/check-on-my-pc.js, which
+// warns first and gives you time to cancel.
 const env = process.env;
-if (env.GITHUB_ACTIONS !== "true" || env.RUNNER_ENVIRONMENT !== "github-hosted")
+const onMyPc = env.OPENSKY_ON_MY_PC === "1";
+if (
+  !onMyPc &&
+  (env.GITHUB_ACTIONS !== "true" || env.RUNNER_ENVIRONMENT !== "github-hosted")
+)
   throw Error("This check moves the mouse. It only runs on a hosted machine.");
 const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
@@ -44,6 +49,27 @@ fs.writeFileSync(
   }),
 );
 
+// A plain white X11 window with a class name. It says where it ended up.
+const x11Fixture = String.raw`
+import os, sys
+from Xlib import X, Xatom, display
+d = display.Display(); s = d.screen(); root = s.root
+name = sys.argv[1]; x, y, w, h = map(int, sys.argv[2:6])
+win = root.create_window(x, y, w, h, 0, s.root_depth, X.InputOutput, X.CopyFromParent,
+    background_pixel=s.white_pixel, event_mask=X.StructureNotifyMask | X.ExposureMask)
+win.set_wm_class(name.lower(), name)
+win.set_wm_name(name)
+win.set_wm_normal_hints(flags=3, x=x, y=y, width=w, height=h)
+win.change_property(d.intern_atom('_NET_WM_PID'), Xatom.CARDINAL, 32, [os.getpid()])
+win.map(); d.sync()
+while d.next_event().type != X.MapNotify:
+    pass
+import time; time.sleep(0.4)
+at = win.translate_coords(root, 0, 0)
+print('READY {"x":%d,"y":%d,"width":%d,"height":%d}' % (-at.x, -at.y, w, h), flush=True)
+sys.stdin.read()
+`;
+let lastPicture;
 const started = performance.now();
 const events = [];
 const log = (...parts) =>
@@ -57,12 +83,14 @@ let apps;
 setTimeout(() => {
   console.error("Timed out");
   stop(1);
-}, 240000).unref();
+}, 300000).unref();
 
 // What the person says, and what the AI does for it. `seen` is the shape of the
 // last picture it got.
 let words = "";
 let steps;
+// The AI sends the same call twice in one reply.
+let twice = false;
 let seen;
 let asked = 0;
 let thinks = 900;
@@ -116,8 +144,16 @@ globalThis.fetch = async (address, options) => {
   lastResult = sent.findLast?.((m) => m.role === "tool")?.content ?? "";
   instructions = JSON.stringify(sent[0]?.content ?? "");
   const { content } = sent.at(-1);
-  const done = content.some?.(({ text }) => text?.startsWith("Updated"));
+  // It decides the same again when nothing was sent, or when the text wasn't.
+  const unsent = /was not sent|Click the box/.test(lastResult);
+  if (/^Not sent\. Send one call/.test(lastResult))
+    log("the AI hears its second call wasn't sent");
+  if (unsent)
+    log("the AI hears that something wasn't sent: " + lastResult.slice(0, 300));
+  const done =
+    !unsent && content.some?.(({ text }) => text?.startsWith("Updated"));
   const picture = content.find?.(({ image_url }) => image_url)?.image_url.url;
+  lastPicture = picture;
   const { width, height } = nativeImage.createFromDataURL(picture).getSize();
   seen = width / height;
   const call = {
@@ -135,7 +171,12 @@ globalThis.fetch = async (address, options) => {
       {
         message: done
           ? { role: "assistant", content: "Done." }
-          : { role: "assistant", tool_calls: [call] },
+          : {
+              role: "assistant",
+              tool_calls: twice
+                ? [call, { ...call, id: call.id + "b" }]
+                : [call],
+            },
       },
     ],
   });
@@ -258,6 +299,19 @@ async function verify() {
   });
   const tell = (order) => fs.appendFileSync(orders, order + "\n");
   await until(() => answer?.ready, "the other app", 20000);
+  // Electron calls a window visible before a slow window manager shows it. A
+  // click before that goes to whatever is there instead.
+  if (linux) {
+    const id = String(bar.getNativeWindowHandle().readUInt32LE());
+    const shown = () => {
+      try {
+        return xdotool("search", "--onlyvisible", "--name", "").split("\n");
+      } catch {
+        return [];
+      }
+    };
+    await until(() => shown().includes(id), "the bar on screen", 20000);
+  }
   await wait(500);
 
   let editor = { x: 200, y: 460 };
@@ -450,6 +504,24 @@ async function verify() {
     await listen();
     await speak();
   });
+  // They go on to the button with Tab, and the place of the click looks the same.
+  // The text must not follow them there. The AI looks again and clicks the box
+  // once more.
+  if (linux)
+    await scenario("pressing a key right after such a click", {}, async () => {
+      await listen();
+      await thinking();
+      const first = asked;
+      const there = `x:${editor.x} y:${editor.y} `;
+      await until(
+        () => xdotool("getmouselocation").startsWith(there),
+        "Opensky's click",
+      );
+      await wait(150);
+      xdotool("key", "Tab");
+      await until(() => ended.length, "an end", 20000);
+      assert(asked - first > 1, "It typed without looking again");
+    });
   steps = undefined;
   tell("move");
   await scenario("something else that keeps moving", {}, async () => {
@@ -508,18 +580,107 @@ async function verify() {
       await person.click(middle());
     },
   );
+  // What the AI saw changes once while it's thinking, and nobody did that.
+  const tint = async () => {
+    thinks = 1200;
+    await listen();
+    await thinking();
+    await wait(300);
+    tell("tint");
+  };
+  await scenario("a text box that changes once during the work", {}, tint);
   const main = screen.getPrimaryDisplay();
+  const clickAt = (at, { bounds }) => [
+    {
+      action: "click",
+      x: ((at.x - bounds.x) * 1000) / bounds.width,
+      y: ((at.y - bounds.y) * 1000) / bounds.height,
+      text: "Count",
+      effect: "none",
+    },
+  ];
+  const count = async () => {
+    answer = undefined;
+    tell("where");
+    return until(() => answer, "the button");
+  };
+  steps = clickAt(await count(), main);
+  await scenario(
+    "a button that changes once during the work",
+    { text: "", count: 1 },
+    tint,
+  );
+  // Where nothing ever stands still, no picture is like the one before.
+  for (const [kind, name] of [
+    ["waves", "on a page that never stands still"],
+    // Without a name, a button that never looks the same isn't clicked.
+    ...(linux
+      ? []
+      : [
+          ["glow", "that glows"],
+          ["glass", "that the page shows through"],
+        ]),
+  ]) {
+    tell("animate " + kind);
+    await wait(300);
+    steps = clickAt(await count(), main);
+    await scenario("a button " + name, { text: "", count: 1 }, async () => {
+      await listen();
+      await speak();
+    });
+    // On Linux, only its own click tells Opensky where the text goes, and Enter
+    // after it.
+    const box = clickAt(editor, main);
+    delete box[0].text;
+    const text = { action: "type", text: words, effect: "none" };
+    const line = { action: "press", text: "enter", effect: "none" };
+    steps = linux ? [...box, text, line] : undefined;
+    const typed = linux ? { text: words + "\n" } : {};
+    if (kind !== "glow")
+      await scenario("a text box " + name, typed, async () => {
+        await listen();
+        await speak();
+      });
+    if (linux) {
+      // They press it once Opensky has looked at its click, during these two
+      // seconds.
+      const pauses = Array(5).fill({ action: "wait", effect: "none" });
+      steps = [...box, ...pauses, text];
+      // Tab goes on to the button, and the page hides that. The text may only
+      // follow after the AI has looked again and clicked the box once more.
+      await scenario("pressing a key before the text " + name, {}, async () => {
+        await listen();
+        await thinking();
+        const first = asked;
+        const there = `x:${editor.x} y:${editor.y} `;
+        await until(
+          () => xdotool("getmouselocation").startsWith(there),
+          "Opensky's click",
+        );
+        await wait(1700);
+        xdotool("key", "Tab");
+        await until(() => ended.length, "an end", 20000);
+        assert(asked - first > 1, "It typed without looking again");
+      });
+    }
+    steps = undefined;
+  }
+  tell("animate");
   const second = screen.getAllDisplays().find((d) => d.id !== main.id);
   if (env.SCREENS === "2") assert(second, "There's no second screen");
   if (second) {
     const { bounds } = second;
     const shape = (display) => display.bounds.width / display.bounds.height;
     const shows = (display) =>
+      alike ||
       assert(
         Math.abs(seen - shape(display)) < 0.02,
         `The picture is ${seen}, and the screen ${shape(display)}`,
       );
-    assert(Math.abs(shape(main) - shape(second)) > 0.1, "They look the same");
+    // A hosted machine gets two screens of different shapes, so the picture
+    // shows which one it saw. Two alike on a real desk can't tell that apart.
+    const alike = Math.abs(shape(main) - shape(second)) <= 0.1;
+    if (!onMyPc) assert(!alike, "They look the same");
     const corner = { x: bounds.x + 140, y: bounds.y + 160 };
     tell(`place ${corner.x} ${corner.y}`);
     await wait(500);
@@ -548,18 +709,7 @@ async function verify() {
       assert(height <= 43, `It's ${height} high`);
       await type("Fill in the greeting");
     });
-    answer = undefined;
-    tell("where");
-    const at = await until(() => answer, "the button");
-    steps = [
-      {
-        action: "click",
-        x: ((at.x - bounds.x) * 1000) / bounds.width,
-        y: ((at.y - bounds.y) * 1000) / bounds.height,
-        text: "Count",
-        effect: "none",
-      },
-    ];
+    steps = clickAt(await count(), second);
     await scenario(
       "a click on the other screen",
       { text: "", count: 1 },
@@ -732,7 +882,193 @@ async function verify() {
       assert.doesNotMatch(lastResult, /opensky-ran/);
     },
   );
+  // A drawing they asked to keep stays after the request, until they clear it.
+  const overlayWindow = () =>
+    BrowserWindow.getAllWindows().find((win) =>
+      win.webContents.getURL().endsWith("overlay.html"),
+    );
+  const kept = () =>
+    overlayWindow().webContents.executeJavaScript(
+      'document.querySelectorAll(".kept").length',
+    );
+  steps = [
+    {
+      action: "circle",
+      x: 400,
+      y: 400,
+      w: 200,
+      h: 120,
+      keep: true,
+      effect: "none",
+    },
+    {
+      action: "arrow",
+      x: 300,
+      y: 700,
+      w: 150,
+      h: -180,
+      keep: true,
+      effect: "none",
+    },
+    { action: "type", text: words, effect: "none" },
+  ];
+  await scenario("a kept drawing stays after the request", {}, async () => {
+    await listen();
+    await speak();
+    await until(() => ended.length, "an end", 15000);
+    // Longer than the seven seconds other marks stay for.
+    await wait(7500);
+    assert.equal(await kept(), 2);
+    assert(overlayWindow().isVisible(), "The drawing is hidden");
+  });
   steps = undefined;
+  await scenario("clear the drawing removes it", { text: "" }, async () => {
+    await quiet();
+    await type("clear the drawing");
+    await until(() => ended.length, "an end", 15000);
+    assert.equal(await kept(), 0);
+  });
+  // Dictation starts by name and says why when it can't run here.
+  await scenario(
+    "start dictation is understood, not sent to the AI",
+    { ends: "note", text: "" },
+    async () => {
+      const before = asked;
+      await quiet();
+      await type("start dictation");
+      await until(() => ended.length, "an end", 15000);
+      assert.equal(asked, before, "It asked the AI");
+    },
+  );
+  await quiet();
+  steps = undefined;
+  // Two calls in one reply: the first runs once, and the AI hears the second
+  // wasn't sent, so the text is typed once and not twice.
+  twice = true;
+  await scenario("two calls at once run only the first", {}, async () => {
+    await listen();
+    await speak();
+    await until(() => ended.length, "an end", 15000);
+    assert(
+      events.some((e) => e.includes("second call wasn't sent")),
+      "The AI never heard that the second call wasn't sent",
+    );
+  });
+  twice = false;
+  // A password manager's window is black in the picture the AI gets. Another
+  // window just like it isn't. Mac apps are known by their bundle, which a
+  // check can't fake, so it runs on Windows and Linux.
+  if (!mac) {
+    const place = screen.getDisplayNearestPoint(editor);
+    const area = place.workArea;
+    const fixtures = [];
+    const open = (name, x, y) =>
+      new Promise((resolve, reject) => {
+        const [w, h] = [260, 150];
+        let child;
+        if (linux) {
+          child = spawn(
+            "python3",
+            ["-I", "-c", x11Fixture, name, x, y, w, h].map(String),
+            { stdio: ["pipe", "pipe", "inherit"] },
+          );
+        } else {
+          const exe = path.join(path.dirname(process.execPath), name + ".exe");
+          fs.rmSync(exe, { force: true });
+          fs.linkSync(process.execPath, exe);
+          fixtures.push(() => fs.rmSync(exe, { force: true }));
+          child = spawn(
+            exe,
+            [path.join(__dirname, "private-window-fixture.js"), x, y, w, h].map(
+              String,
+            ),
+            { stdio: ["pipe", "pipe", "inherit"] },
+          );
+        }
+        fixtures.unshift(() => child.stdin.end());
+        const timer = setTimeout(
+          () => reject(Error("The " + name + " window didn't open")),
+          15000,
+        );
+        child.stdout.setEncoding("utf8").on("data", (text) => {
+          const line = text.split("\n").find((l) => l.startsWith("READY "));
+          if (!line) return;
+          clearTimeout(timer);
+          resolve(JSON.parse(line.slice(6)));
+        });
+        child.on("error", reject);
+      });
+    // The shade of the middle of a window in the picture, 0 black, 255 white.
+    const shade = (picture, frame) => {
+      const image = nativeImage.createFromDataURL(picture);
+      const { width, height } = image.getSize();
+      const pixels = image.toBitmap();
+      const b = place.bounds;
+      let sum = 0,
+        count = 0;
+      for (let i = -4; i <= 4; i++)
+        for (let j = -4; j <= 4; j++) {
+          const px = Math.round(
+            ((frame.x + frame.width / 2 - b.x) / b.width) * width + i * 3,
+          );
+          const py = Math.round(
+            ((frame.y + frame.height / 2 - b.y) / b.height) * height + j * 3,
+          );
+          const at = (py * width + px) * 4;
+          sum += (pixels[at] + pixels[at + 1] + pixels[at + 2]) / 3;
+          count++;
+        }
+      return sum / count;
+    };
+    try {
+      const hidden = await open("KeePassXC", area.x + 30, area.y + 30);
+      const shown = await open("OpenskyPlain", area.x + 330, area.y + 30);
+      await wait(800);
+      words = "hello";
+      await scenario(
+        "a password manager is black in the picture",
+        {},
+        async () => {
+          await listen();
+          await speak();
+          await until(() => ended.length, "an end", 15000);
+          const dark = shade(lastPicture, hidden),
+            light = shade(lastPicture, shown);
+          log(
+            "password manager shade",
+            Math.round(dark),
+            "other",
+            Math.round(light),
+          );
+          assert(dark < 40, `The password manager shows, shade ${dark}`);
+          assert(light > 200, `The other window is hidden too, shade ${light}`);
+        },
+      );
+    } catch (error) {
+      console.log("FAIL a password manager is black in the picture");
+      console.log("     " + error.message);
+      failures.push("a password manager is black in the picture");
+    } finally {
+      for (const close of fixtures) {
+        try {
+          close();
+        } catch {}
+      }
+      await wait(500);
+    }
+    await quiet();
+  }
+  // On Mac and Windows, the box that has the keyboard is only the cursor then.
+  if (!second) {
+    steps = undefined;
+    tell("cursor");
+    await wait(300);
+    await scenario("an editor that names only its cursor", {}, async () => {
+      await listen();
+      await speak();
+      await until(() => ended.length, "an end", 15000);
+    });
+  }
   tell("quit");
   await wait(200);
   assert.deepEqual(failures, []);

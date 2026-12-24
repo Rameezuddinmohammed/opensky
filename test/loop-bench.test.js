@@ -7,8 +7,8 @@ test("the loop benchmark finishes every task with one fresh try per mistake", as
   assert.deepEqual(s.paused, []);
   assert.equal(s.finished, s.tasks);
   assert.equal(s.wrongActions, 0);
-  // Each of the seven single mistakes costs one extra request. The same
+  // Each of the six single mistakes costs one extra request. The same
   // mistake twice costs two when a stronger model takes the third try.
-  assert.equal(s.requests, s.fewestRequests + 7 + 2);
+  assert.equal(s.requests, s.fewestRequests + 6 + 2);
   assert.ok(s.stopsAfterSecondMistake);
 });

@@ -430,3 +430,35 @@ test("the chosen secondary screen can be identified without DirectX in any sourc
   names[1] = "left";
   assert.equal(desktop.source([first, second], number), null);
 });
+
+test("a request that names a screen works there, then goes back to following", () => {
+  const main = { id: 5, bounds: { x: 0, y: 0, width: 1000, height: 700 } };
+  const right = { id: 8, bounds: { ...main.bounds, x: 1000 } };
+  let displays = [main, right];
+  const work = new WorkScreen({
+    getAllDisplays: () => displays,
+    getPrimaryDisplay: () => main,
+  });
+  assert.equal(work.aim(8), true);
+  assert.equal(work.display(), right);
+  assert.equal(work.automatic, false, "following waits while aimed");
+  assert.equal(work.follow(5), false);
+  assert.equal(work.aim(8), false, "already there");
+  assert.throws(() => work.aim(1234), /screen/i);
+  assert.equal(work.aim(undefined), true);
+  assert.equal(work.display(), main);
+  assert.equal(work.automatic, true);
+  // A chosen screen stays the default; a named one is only for that request.
+  work.choose(5);
+  work.aim(8);
+  assert.equal(work.display(), right);
+  work.aim(null);
+  assert.equal(work.display(), main);
+  // Unplugged while aimed, it falls back without asking.
+  work.choose("auto");
+  work.aim(8);
+  displays = [main];
+  work.removed(8);
+  assert.equal(work.display(), main);
+  assert.equal(work.safeDisplay(), main);
+});

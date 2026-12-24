@@ -15,6 +15,7 @@ const {
   navigation,
   LocalCommands,
   correction,
+  oneAtATime,
 } = require("./commands");
 const { View, desktopTool } = require("./zoom");
 const { complete } = require("./complete");
@@ -567,11 +568,22 @@ class Subscription {
       return;
     }
     if (method === "item/tool/call") {
-      if (active.pending || id == null || active.seen?.has(id))
-        throw Error("Paused · Duplicate or overlapping tool request.");
+      if (id == null || active.seen?.has(id))
+        throw Error("Paused · Duplicate tool request.");
       (active.seen ??= new Set()).add(id);
       if (p.tool !== "desktop" || ++active.rounds > 20)
         throw Error("Paused. Ask to continue.");
+      // Another one is still running, or it was invalid and ends the request.
+      if (active.pending) {
+        this.server.send({
+          id,
+          result: {
+            success: false,
+            contentItems: [{ type: "inputText", text: oneAtATime }],
+          },
+        });
+        return;
+      }
       const steps = p.arguments?.steps;
       // Keep the turn blocked if validation fails. Another event can
       // arrive before the transport handles the rejected promise.

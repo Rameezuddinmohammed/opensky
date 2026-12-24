@@ -1,3 +1,4 @@
+const { isDrawing } = require("./drawing");
 // A setting can outlive the app. A grant to one native window cannot.
 // Never resolve by title, the order of Electron's sources or a screen crop.
 const lostWindow =
@@ -40,7 +41,7 @@ function* scopedText(text, mac) {
 }
 function scopedBatch(steps) {
   for (const step of steps) {
-    if (["label", "line", "box", "wait"].includes(step.action)) continue;
+    if (step.action === "wait" || isDrawing(step)) continue;
     if (
       step.action === "click" &&
       Number.isFinite(step.x) &&

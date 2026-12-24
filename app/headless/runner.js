@@ -8,11 +8,12 @@ const {
   typeWindowsText,
   macText,
 } = require("../input-guard");
+const { wheelRest } = require("../pointer");
 const { createOpen } = require("./open");
 
 // Both need Electron (desktop capture and the image clipboard).
 const unsupported = ["copy_region", "record"];
-const marks = ["label", "box", "line"];
+const marks = require("../drawing").drawingActions;
 
 function toScreen(bounds, { x, y }) {
   return {
@@ -155,6 +156,7 @@ function createRunner({
           if (frames > 1) await pause(12);
         }
         if (a.includes("click")) await pause(15);
+        else if (windows && a === "scroll") await pause(wheelRest);
         if (pointerInput) observed = await check();
       }
       // A wheel event always uses the real cursor. Correct a small landing

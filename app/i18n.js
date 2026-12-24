@@ -678,6 +678,65 @@ const korean = {
     "ChatGPT나 API 키를 쓰면 화면보다 빠를 때 AI가 {shell}에서 명령을 실행하자고 요청할 수 있습니다. 매번 정확한 명령을 보고 허용을 클릭합니다. 음성으로는 승인할 수 없습니다.",
   "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.":
     "앱 사용법 안내를 {folder}에 SKILL.md 파일로 추가하세요. 작업에 필요할 때 AI가 읽습니다.",
+  "Cleared the drawing.": "그림을 지웠어요.",
+  "Couldn’t type that. Click where the words should go.":
+    "입력하지 못했어요. 글자가 들어갈 곳을 클릭하세요.",
+  "Dictating · {count} words. Say “stop dictation” when you’re done.":
+    "받아쓰는 중 · {count}단어. 다 되면 “받아쓰기 멈춰”라고 말하세요.",
+  "Dictating. Say “stop dictation” when you’re done.":
+    "받아쓰는 중이에요. 다 되면 “받아쓰기 멈춰”라고 말하세요.",
+  "Dictation needs voice on, and a language Opensky can turn into text on this computer.":
+    "받아쓰기는 음성이 켜져 있고, 이 컴퓨터에서 Opensky가 글로 바꿀 수 있는 언어여야 해요.",
+  "Dictation off · {count} words typed": "받아쓰기 끔 · {count}단어 입력함",
+  "Didn’t hear all five sentences. Try again.":
+    "다섯 문장을 다 듣지 못했어요. 다시 해 보세요.",
+  "It works on speech turned into text on {here}, and in dictation. What it learns is a few numbers about how you sound, kept on {here}.":
+    "{here}에서 글로 바뀌는 말과 받아쓰기에 적용돼요. 배우는 것은 목소리에 대한 숫자 몇 개뿐이며 {here}에 보관돼요.",
+  "Learned. Turn it on to ignore other voices.":
+    "배웠어요. 켜면 다른 목소리는 무시해요.",
+  "Only answer my voice": "내 목소리에만 답하기",
+  "Open my email and find the message from yesterday.":
+    "메일을 열고 어제 온 메시지를 찾아 줘.",
+  "Opensky · Dictating": "Opensky · 받아쓰는 중",
+  "Opensky’s pointer speed": "Opensky 포인터 속도",
+  "Other voices, like a TV or someone nearby, are ignored. It can be wrong, mostly with very short or quiet speech. A word or two, like Stop, always gets through.":
+    "TV나 근처 사람 같은 다른 목소리는 무시해요. 아주 짧거나 작은 말은 틀릴 수 있어요. “멈춰” 같은 한두 단어는 항상 통해요.",
+  "Rarely lets others in": "다른 사람은 거의 통과 안 됨",
+  "Rarely misses you": "내 말은 거의 놓치지 않음",
+  "Read this aloud, {heard} of {of}: “{line}”":
+    "소리 내어 읽어 주세요, {of}개 중 {heard}: “{line}”",
+  "Scroll down a little and click the blue button.":
+    "조금 아래로 스크롤해서 파란 버튼을 클릭해.",
+  "Starting dictation…": "받아쓰기를 시작해요…",
+  "Teach it your voice first.": "먼저 목소리를 알려 주세요.",
+  "Teach my voice": "내 목소리 알려 주기",
+  "Teach your voice first.": "먼저 목소리를 알려 주세요.",
+  "That didn’t sound like your voice, so nothing ran.":
+    "내 목소리 같지 않아서 아무것도 실행하지 않았어요.",
+  "The quick brown fox jumps over the lazy dog.":
+    "빠른 갈색 여우가 게으른 개를 뛰어넘어요.",
+  "There wasn’t enough voice in that. Try again, a little closer.":
+    "목소리가 충분하지 않았어요. 조금 더 가까이에서 다시 해 보세요.",
+  "There’s no drawing on the screen.": "화면에 그림이 없어요.",
+  "What's the weather like this weekend?": "이번 주말 날씨 어때?",
+  "Which screen? Say left or right, or its number from Settings.":
+    "어느 화면이요? 왼쪽이나 오른쪽, 또는 설정에 있는 번호를 말해 주세요.",
+  "Working on {screen} now.": "이제 {screen}에서 작업해요.",
+  "Write a short note to say I'll be late.": "늦는다고 짧은 메모를 써 줘.",
+  "How strict": "얼마나 엄격하게",
+  Relaxed: "느슨하게",
+  Balanced: "균형",
+  Strict: "엄격하게",
+  Slow: "느리게",
+  "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.":
+    "받아쓰기에는 이 컴퓨터의 음성 인식이 필요한데, 이 Opensky에는 없습니다. 추가 방법은 docs/voice-from-source.md에 있습니다. 텍스트 입력은 계속 사용할 수 있습니다.",
+  "Dictation couldn’t start. Check voice in Settings, then try again.":
+    "받아쓰기를 시작하지 못했습니다. 설정에서 음성을 확인한 뒤 다시 시도하세요.",
+  "Right now your AI hears you directly, so this does nothing except in dictation.":
+    "지금은 AI가 직접 듣고 있으므로 받아쓰기 외에는 작동하지 않습니다.",
+  "Hide password managers": "비밀번호 관리자 숨기기",
+  "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.":
+    "AI가 받는 모든 화면 사진에서 해당 창이 검게 가려집니다. 웹 페이지나 브라우저 확장 프로그램의 비밀번호는 가려지지 않습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -806,7 +865,6 @@ const korean = {
   "Pause when I move the mouse": "마우스를 움직이면 일시 정지",
   Easily: "민감하게",
   Less: "둔감하게",
-  "Slower mouse": "느린 마우스",
   "So you can follow along": "움직임을 따라 볼 수 있게",
   "Share button names": "버튼 이름 공유",
   "Helps your AI find things. Names can include private text.":
@@ -1714,6 +1772,64 @@ const simplifiedChinese = {
     "使用 ChatGPT 或 API 密钥时，如果比操作屏幕更快，AI 可以请求在 {shell} 中运行命令。每次你都会看到完整命令并点击“允许”。不能用语音批准。",
   "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.":
     "把你自己的应用指南作为 SKILL.md 文件放进 {folder}。任务需要时，AI 会读取。",
+  "Cleared the drawing.": "已清除绘图。",
+  "Couldn’t type that. Click where the words should go.":
+    "没能输入。请点击文字要放的位置。",
+  "Dictating · {count} words. Say “stop dictation” when you’re done.":
+    "正在听写 · {count} 个词。完成后说“停止听写”。",
+  "Dictating. Say “stop dictation” when you’re done.":
+    "正在听写。完成后说“停止听写”。",
+  "Dictation needs voice on, and a language Opensky can turn into text on this computer.":
+    "听写需要打开语音，并使用 Opensky 能在这台电脑上转成文字的语言。",
+  "Dictation off · {count} words typed": "听写已关闭 · 已输入 {count} 个词",
+  "Didn’t hear all five sentences. Try again.":
+    "没有听到全部五句话。请再试一次。",
+  "It works on speech turned into text on {here}, and in dictation. What it learns is a few numbers about how you sound, kept on {here}.":
+    "适用于在{here}上转成文字的语音和听写。它学到的只是关于你声音的几个数字，保存在{here}上。",
+  "Learned. Turn it on to ignore other voices.":
+    "已学会。打开后会忽略其他人的声音。",
+  "Only answer my voice": "只回应我的声音",
+  "Open my email and find the message from yesterday.":
+    "打开我的邮箱，找到昨天的那封邮件。",
+  "Opensky · Dictating": "Opensky · 正在听写",
+  "Opensky’s pointer speed": "Opensky 指针速度",
+  "Other voices, like a TV or someone nearby, are ignored. It can be wrong, mostly with very short or quiet speech. A word or two, like Stop, always gets through.":
+    "其他声音，比如电视或旁边的人，会被忽略。它可能出错，多半是很短或很轻的话。一两个词，比如“停”，总能通过。",
+  "Rarely lets others in": "很少放进别人的声音",
+  "Rarely misses you": "很少漏听你",
+  "Read this aloud, {heard} of {of}: “{line}”":
+    "请朗读，第 {heard}/{of} 句：“{line}”",
+  "Scroll down a little and click the blue button.":
+    "往下滚动一点，然后点击蓝色按钮。",
+  "Starting dictation…": "正在开始听写…",
+  "Teach it your voice first.": "请先教它你的声音。",
+  "Teach my voice": "教它我的声音",
+  "Teach your voice first.": "请先教会你的声音。",
+  "That didn’t sound like your voice, so nothing ran.":
+    "那听起来不像你的声音，所以什么都没做。",
+  "The quick brown fox jumps over the lazy dog.": "敏捷的棕色狐狸跳过了懒狗。",
+  "There wasn’t enough voice in that. Try again, a little closer.":
+    "声音不够。请靠近一点再试一次。",
+  "There’s no drawing on the screen.": "屏幕上没有绘图。",
+  "What's the weather like this weekend?": "这个周末天气怎么样？",
+  "Which screen? Say left or right, or its number from Settings.":
+    "哪个屏幕？说左边或右边，或设置里的编号。",
+  "Working on {screen} now.": "现在在{screen}上工作。",
+  "Write a short note to say I'll be late.": "写一张简短的便条，说我会迟到。",
+  "How strict": "严格程度",
+  Relaxed: "宽松",
+  Balanced: "均衡",
+  Strict: "严格",
+  Slow: "慢",
+  "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.":
+    "听写需要在这台电脑上进行语音识别，但这个 Opensky 没有该功能。添加方法见 docs/voice-from-source.md。仍可输入文字。",
+  "Dictation couldn’t start. Check voice in Settings, then try again.":
+    "无法开始听写。请在设置中检查语音，然后重试。",
+  "Right now your AI hears you directly, so this does nothing except in dictation.":
+    "目前由你的 AI 直接听你说话，所以除了听写之外它不起作用。",
+  "Hide password managers": "隐藏密码管理器",
+  "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.":
+    "在你的 AI 收到的每张画面中，这些窗口都会被涂黑。网页或浏览器扩展中的密码不会被隐藏。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -1832,7 +1948,6 @@ const simplifiedChinese = {
   "Pause when I move the mouse": "移动鼠标时暂停",
   Easily: "灵敏",
   Less: "迟缓",
-  "Slower mouse": "放慢鼠标",
   "So you can follow along": "方便你看清操作",
   "Share button names": "共享按钮名称",
   "Helps your AI find things. Names can include private text.":
@@ -2793,6 +2908,64 @@ const traditionalChinese = {
     "使用 ChatGPT 或 API 金鑰時，如果比操作螢幕更快，AI 可以請求在 {shell} 中執行命令。每次你都會看到完整命令並點擊「允許」。不能用語音核准。",
   "Add your own guides for apps as SKILL.md files in {folder}. Your AI reads one when a task needs it.":
     "把你自己的應用指南作為 SKILL.md 檔案放進 {folder}。任務需要時，AI 會讀取。",
+  "Cleared the drawing.": "已清除繪圖。",
+  "Couldn’t type that. Click where the words should go.":
+    "沒能輸入。請點擊文字要放的位置。",
+  "Dictating · {count} words. Say “stop dictation” when you’re done.":
+    "正在聽寫 · {count} 個詞。完成後說「停止聽寫」。",
+  "Dictating. Say “stop dictation” when you’re done.":
+    "正在聽寫。完成後說「停止聽寫」。",
+  "Dictation needs voice on, and a language Opensky can turn into text on this computer.":
+    "聽寫需要開啟語音，並使用 Opensky 能在這台電腦上轉成文字的語言。",
+  "Dictation off · {count} words typed": "聽寫已關閉 · 已輸入 {count} 個詞",
+  "Didn’t hear all five sentences. Try again.":
+    "沒有聽到全部五句話。請再試一次。",
+  "It works on speech turned into text on {here}, and in dictation. What it learns is a few numbers about how you sound, kept on {here}.":
+    "適用於在{here}上轉成文字的語音和聽寫。它學到的只是關於你聲音的幾個數字，保存在{here}上。",
+  "Learned. Turn it on to ignore other voices.":
+    "已學會。開啟後會忽略其他人的聲音。",
+  "Only answer my voice": "只回應我的聲音",
+  "Open my email and find the message from yesterday.":
+    "打開我的信箱，找到昨天的那封郵件。",
+  "Opensky · Dictating": "Opensky · 正在聽寫",
+  "Opensky’s pointer speed": "Opensky 指標速度",
+  "Other voices, like a TV or someone nearby, are ignored. It can be wrong, mostly with very short or quiet speech. A word or two, like Stop, always gets through.":
+    "其他聲音，比如電視或旁邊的人，會被忽略。它可能出錯，多半是很短或很輕的話。一兩個詞，比如「停」，總能通過。",
+  "Rarely lets others in": "很少放進別人的聲音",
+  "Rarely misses you": "很少漏聽你",
+  "Read this aloud, {heard} of {of}: “{line}”":
+    "請朗讀，第 {heard}/{of} 句：「{line}」",
+  "Scroll down a little and click the blue button.":
+    "往下捲動一點，然後點擊藍色按鈕。",
+  "Starting dictation…": "正在開始聽寫…",
+  "Teach it your voice first.": "請先教它你的聲音。",
+  "Teach my voice": "教它我的聲音",
+  "Teach your voice first.": "請先教會你的聲音。",
+  "That didn’t sound like your voice, so nothing ran.":
+    "那聽起來不像你的聲音，所以什麼都沒做。",
+  "The quick brown fox jumps over the lazy dog.": "敏捷的棕色狐狸跳過了懶狗。",
+  "There wasn’t enough voice in that. Try again, a little closer.":
+    "聲音不夠。請靠近一點再試一次。",
+  "There’s no drawing on the screen.": "螢幕上沒有繪圖。",
+  "What's the weather like this weekend?": "這個週末天氣怎麼樣？",
+  "Which screen? Say left or right, or its number from Settings.":
+    "哪個螢幕？說左邊或右邊，或設定裡的編號。",
+  "Working on {screen} now.": "現在在{screen}上工作。",
+  "Write a short note to say I'll be late.": "寫一張簡短的便條，說我會遲到。",
+  "How strict": "嚴格程度",
+  Relaxed: "寬鬆",
+  Balanced: "均衡",
+  Strict: "嚴格",
+  Slow: "慢",
+  "Dictation needs speech recognition on this computer, and this copy of Opensky doesn’t have it. docs/voice-from-source.md says how to add it. You can still type.":
+    "聽寫需要在這台電腦上進行語音辨識，但這個 Opensky 沒有此功能。新增方法請見 docs/voice-from-source.md。仍可輸入文字。",
+  "Dictation couldn’t start. Check voice in Settings, then try again.":
+    "無法開始聽寫。請在設定中檢查語音，然後再試一次。",
+  "Right now your AI hears you directly, so this does nothing except in dictation.":
+    "目前由你的 AI 直接聽你說話，所以除了聽寫之外它不會作用。",
+  "Hide password managers": "隱藏密碼管理器",
+  "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.":
+    "在你的 AI 收到的每張畫面中，這些視窗都會被塗黑。網頁或瀏覽器擴充功能中的密碼不會被隱藏。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",
@@ -2912,7 +3085,6 @@ const traditionalChinese = {
   "Pause when I move the mouse": "移動滑鼠時暫停",
   Easily: "靈敏",
   Less: "較不靈敏",
-  "Slower mouse": "放慢滑鼠",
   "So you can follow along": "方便你看清操作",
   "Share button names": "分享按鈕名稱",
   "Helps your AI find things. Names can include private text.":

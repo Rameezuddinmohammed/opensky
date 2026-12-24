@@ -9,6 +9,8 @@ const detailPrompt =
   "Close-up only. Use 0 to 1000 across this image, starting at its top left. Ignore earlier coordinates. Answer, give ONE action at a point in this image, or wait to return to the full screen. Never guess.";
 const fullPrompt = "Full screen again. Use full-screen coordinates.";
 // A plan, a guide or a command only for a connection that goes through View.
+const outdatedPrompt =
+  "That part of the screen changed in the meantime, so there is no close-up. This is the full screen now. Decide again from it without the same close-up. Use full-screen coordinates.";
 const desktopTool = (client) =>
   withSide(
     modelTool(
@@ -78,7 +80,7 @@ function inside(value, start, size, length) {
 function translate(step, crop, bounds) {
   if (step.action === "wait") return step;
   const { x, y, w, h } = crop;
-  const mark = ["box", "line"].includes(step.action);
+  const mark = ["box", "line", "arrow", "circle"].includes(step.action);
   if (
     !mark &&
     !["move", "click", "double_click", "right_click", "label"].includes(
@@ -93,8 +95,9 @@ function translate(step, crop, bounds) {
     y: y + (step.y * h) / 1000,
   };
   if (mark) {
-    point.w = Math.min((step.w * w) / 1000, 1000 - point.x);
-    point.h = Math.min((step.h * h) / 1000, 1000 - point.y);
+    // An arrow's head can be left of or above its tail.
+    point.w = Math.max(-point.x, Math.min((step.w * w) / 1000, 1000 - point.x));
+    point.h = Math.max(-point.y, Math.min((step.h * h) / 1000, 1000 - point.y));
   } else if (
     !inside(point.x, x, w, bounds?.width) ||
     !inside(point.y, y, h, bounds?.height)
@@ -111,6 +114,7 @@ class View {
   #bounds;
   #side;
   #pointed = false;
+  #last;
 
   constructor(client) {
     this.#client = client;
@@ -127,11 +131,21 @@ class View {
     const source = this.#source;
     this.#source = null;
     if (!current()) return;
-    let frame, image, region;
+    let frame, image, region, shot, outdated;
     if (box) {
       if (!inline(source)) throw Error("Missing screen image.");
-      const shot = await client.zoom(box, source, bound);
+      try {
+        shot = await client.zoom(box, source, bound);
+      } catch (error) {
+        // Nothing was sent. A page that moves on while the AI thinks is no
+        // reason to end the request, but it never gets an outdated close-up.
+        if (!error?.outdated) throw error;
+        outdated = true;
+        box = undefined;
+      }
       if (!current()) return;
+    }
+    if (box) {
       if (
         !inline(shot?.image) ||
         !inline(shot.frame) ||
@@ -163,7 +177,13 @@ class View {
     if (typeof this.#run !== "function")
       throw Error("Paused · The target changed. Ask again.");
     if (!box && client.zoom) this.#source = frame;
-    const prompt = box ? detailPrompt : this.region ? fullPrompt : "";
+    const prompt = box
+      ? detailPrompt
+      : outdated
+        ? outdatedPrompt
+        : this.region
+          ? fullPrompt
+          : "";
     this.region = region;
     // Full-screen control hints belong only with full-screen pictures.
     return { image, prompt, hint: box ? "" : hint };
@@ -215,6 +235,12 @@ class View {
     return this.#run?.forComparison?.(steps) ?? steps;
   }
 
+  // Whether those steps may come again, because they weren't sent. See lookAgain
+  // in guard.js.
+  get unsent() {
+    return !!this.#last?.unsent?.();
+  }
+
   act(steps) {
     const side = this.#side;
     this.#side = null;
@@ -231,6 +257,7 @@ class View {
     }
     if (typeof run !== "function")
       throw Error("Paused · The target changed. Ask again.");
+    this.#last = run;
     return run(steps);
   }
 }

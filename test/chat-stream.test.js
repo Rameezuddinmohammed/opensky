@@ -197,6 +197,28 @@ test("a tool may finish with its final fragment in the same event", async () => 
   assert.equal(message.tool_calls[0].function.arguments, args);
 });
 
+test("several calls in one reply stay apart", async () => {
+  const second = { ...tool(args), index: 1, id: "call-2" };
+  const { index: _first, ...one } = tool(args);
+  const { index: _second, ...two } = second;
+  for (const data of [
+    delta(calls(tool(args), second), "tool_calls"),
+    delta(calls(tool(args))) + delta(calls(second)) + finish,
+    delta(calls(tool(args.slice(0, 8)))) +
+      delta(calls({ ...second, function: { name: "desktop" } })) +
+      delta(
+        calls(
+          { index: 1, function: { arguments: args } },
+          { index: 0, function: { arguments: args.slice(8) } },
+        ),
+      ) +
+      finish,
+  ]) {
+    const message = await readMessage(response(data));
+    assert.deepEqual(message.tool_calls, [one, two]);
+  }
+});
+
 test("refuses partial, conflicting and failed tool streams", async () => {
   const pending = delta(calls(tool(args)));
   for (const data of [
@@ -217,6 +239,10 @@ test("refuses partial, conflicting and failed tool streams", async () => {
     pending + "event: error\ndata: {}\n\n" + finish,
     pending + "data: private\n\n" + finish,
     pending + delta(calls({ index: 1 })) + finish,
+    pending + delta(calls({ ...tool("[]"), index: 1, id: "b" })) + finish,
+    delta(calls({ ...tool(args), index: 1 })) + finish,
+    delta(calls({ ...tool(args), index: -1 })) + finish,
+    delta(calls({ ...tool(args), index: "0" })) + finish,
     pending + delta(calls({ id: "call-2", index: 0 })) + finish,
     delta(calls(tool(args), tool(args))) + finish,
     delta(calls({ ...tool(args), type: "command" })) + finish,

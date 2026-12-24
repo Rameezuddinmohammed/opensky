@@ -23,6 +23,10 @@ const options = {
   forMe: flag,
   runCommands: flag,
   resumeWork: flag,
+  onlyMyVoice: flag,
+  hidePasswordManagers: flag,
+  voiceStrictness: (value) => ["relaxed", "balanced", "strict"].includes(value),
+  cursorSpeed: (value) => ["slow", "balanced", "fast"].includes(value),
   wakeWord: (value) =>
     typeof value === "string" &&
     value.length <= 24 &&
