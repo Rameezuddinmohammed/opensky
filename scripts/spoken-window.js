@@ -732,6 +732,65 @@ async function verify() {
       assert.doesNotMatch(lastResult, /opensky-ran/);
     },
   );
+  // A drawing they asked to keep stays after the request, until they clear it.
+  const overlayWindow = () =>
+    BrowserWindow.getAllWindows().find((win) =>
+      win.webContents.getURL().endsWith("overlay.html"),
+    );
+  const kept = () =>
+    overlayWindow().webContents.executeJavaScript(
+      'document.querySelectorAll(".kept").length',
+    );
+  steps = [
+    {
+      action: "circle",
+      x: 400,
+      y: 400,
+      w: 200,
+      h: 120,
+      keep: true,
+      effect: "none",
+    },
+    {
+      action: "arrow",
+      x: 300,
+      y: 700,
+      w: 150,
+      h: -180,
+      keep: true,
+      effect: "none",
+    },
+    { action: "type", text: words, effect: "none" },
+  ];
+  await scenario("a kept drawing stays after the request", {}, async () => {
+    await listen();
+    await speak();
+    await until(() => ended.length, "an end", 15000);
+    // Longer than the seven seconds other marks stay for.
+    await wait(7500);
+    assert.equal(await kept(), 2);
+    assert(overlayWindow().isVisible(), "The drawing is hidden");
+  });
+  steps = undefined;
+  await scenario("clear the drawing removes it", { text: "" }, async () => {
+    await quiet();
+    await type("clear the drawing");
+    await until(() => ended.length, "an end", 15000);
+    assert.equal(await kept(), 0);
+  });
+  // Dictation starts by name and says why when it can't run here.
+  await scenario(
+    "start dictation is understood, not sent to the AI",
+    { ends: "note", text: "" },
+    async () => {
+      const before = asked;
+      await quiet();
+      await type("start dictation");
+      await until(() => ended.length, "an end", 15000);
+      assert.equal(asked, before, "It asked the AI");
+    },
+  );
+  await quiet();
   steps = undefined;
   tell("quit");
   await wait(200);
