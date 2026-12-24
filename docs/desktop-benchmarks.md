@@ -116,7 +116,7 @@ On `npm run bench:voice`, the original 0.9.10 detector started listening for ste
 npm run bench:loop
 ```
 
-The [loop runner](../scripts/loop-bench.js) plays a scripted AI through the Chat Completions client that DeepSeek, OpenRouter, Vercel, TrustedRouter, Anthropic and custom endpoints share. The task takes three scrolls and a final answer, so four requests at best. In each case the model makes one common mistake in the middle of the task: too many steps, no steps, a place off the picture, broken JSON, two calls at once, steps written as text or an unknown tool. A case passes when the task finishes, nothing from the broken reply runs and the mistake costs one extra request. Another case repeats the same mistake and must pause without acting. The last repeats it with a stronger model to ask, which must finish the task with one request to that model.
+The [loop runner](../scripts/loop-bench.js) plays a scripted AI through the Chat Completions client that DeepSeek, OpenRouter, Vercel, TrustedRouter, Anthropic and custom endpoints share. The task takes three scrolls and a final answer, so four requests at best. In each case the model makes one common mistake in the middle of the task: too many steps, no steps, a place off the picture, broken JSON, steps written as text or an unknown tool. A case passes when the task finishes, nothing from the broken reply runs and the mistake costs one extra request. Another case repeats the same mistake and must pause without acting. The last repeats it with a stronger model to ask, which must finish the task with one request to that model. Two calls at once is no longer a mistake here: the first call runs and the AI hears that the other wasn’t sent.
 
 ## Scrolling
 

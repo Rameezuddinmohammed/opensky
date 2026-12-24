@@ -95,16 +95,6 @@ for (const [name, bad, hint] of [
   ],
   ["broken JSON", { tool_calls: [call("a", "{steps: [")] }, /valid JSON/],
   [
-    "two calls at once",
-    {
-      tool_calls: [
-        call("a", JSON.stringify({ steps: [step] })),
-        call("b", JSON.stringify({ steps: [step] })),
-      ],
-    },
-    /exactly one desktop call/,
-  ],
-  [
     "steps written as text",
     { content: JSON.stringify({ steps: [step] }) },
     /Steps written as text/,
@@ -131,6 +121,29 @@ for (const [name, bad, hint] of [
         .image_url.url,
     );
   });
+
+// Each call needs its own picture: the first one runs, and the AI hears that
+// the other wasn't sent, with the new picture.
+test("two calls at once: the first runs, the other isn't sent", async () => {
+  const both = {
+    tool_calls: [
+      call("a", JSON.stringify({ steps: [step] })),
+      call("b", JSON.stringify({ steps: [step] })),
+    ],
+  };
+  const { bodies, actions, answers, errors } = await run([both, fixed]);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(answers, ["Done"]);
+  // The first call, then the next reply's.
+  assert.deepEqual(actions, [[step], [step]]);
+  const sent = bodies[1].messages;
+  const results = sent.filter((m) => m.role === "tool");
+  assert.deepEqual(
+    results.map((m) => m.tool_call_id),
+    ["a", "b"],
+  );
+  assert.match(results[1].content, /Not sent/);
+});
 
 test("a second mistake in the same request stops it", async () => {
   const bad = {

@@ -41,12 +41,6 @@ const mistakes = {
     ],
   }),
   "broken JSON": () => ({ tool_calls: [call("{steps: [")] }),
-  "two calls at once": () => ({
-    tool_calls: [
-      call(JSON.stringify({ steps: [step] })),
-      call(JSON.stringify({ steps: [step] })),
-    ],
-  }),
   "steps written as text": () => ({
     content: JSON.stringify({ steps: [step] }),
   }),
