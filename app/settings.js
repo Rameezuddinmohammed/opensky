@@ -973,6 +973,14 @@ const pages = {
           prefs.oneWindow,
           attempt((on) => set("oneWindow", on)),
         ),
+      toggles(
+        tr("Hide password managers"),
+        tr(
+          "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.",
+        ),
+        prefs.hidePasswordManagers,
+        attempt((on) => set("hidePasswordManagers", on)),
+      ),
       choices(
         tr("Opensky’s pointer speed"),
         [

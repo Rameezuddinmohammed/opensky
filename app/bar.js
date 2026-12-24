@@ -838,14 +838,14 @@ function waitForMonitor(track) {
   next();
   return wait;
 }
-async function media(kind, arg, fresh = false, windowOnly = false) {
+async function media(kind, arg, fresh = false, windowOnly = false, hidden) {
   if (fresh) {
     // Bind every GNOME recording to a new verified source. Leave the voice
     // session and any newer recording alone on failure or cancellation.
     releaseDisplay();
     const current = displayVersion;
     try {
-      return await media(kind, arg);
+      return await media(kind, arg, false, false, hidden);
     } finally {
       if (current === displayVersion) releaseDisplay();
     }
@@ -907,9 +907,10 @@ async function media(kind, arg, fresh = false, windowOnly = false) {
     return blob.arrayBuffer();
   }
   const { videoWidth: w, videoHeight: h } = video;
-  if (kind === "zoom") return detailSample(frameCanvas, video, arg);
+  const full = { x: 0, y: 0, width: w, height: h };
+  if (kind === "zoom") return detailSample(frameCanvas, video, arg, hidden);
   if (kind !== "crop")
-    return drawScreen(frameCanvas, video, { x: 0, y: 0, width: w, height: h });
+    return drawScreen(frameCanvas, video, full, false, hidden, full);
   const c = document.createElement("canvas");
   const r = arg;
   c.width = Math.max(1, Math.round((w * r.w) / 1000));
@@ -924,6 +925,14 @@ async function media(kind, arg, fresh = false, windowOnly = false) {
     0,
     c.width,
     c.height,
+  );
+  const area = { x: (w * r.x) / 1000, y: (h * r.y) / 1000 };
+  blackOut(
+    c.getContext("2d"),
+    hidden,
+    full,
+    area,
+    c.width / ((w * r.w) / 1000),
   );
   return c.toDataURL();
 }
@@ -1153,7 +1162,13 @@ sky.on("ui", async (name, data) => {
         sky.send(
           "result",
           data.id,
-          await media(data.kind, data.arg, data.fresh, data.windowOnly),
+          await media(
+            data.kind,
+            data.arg,
+            data.fresh,
+            data.windowOnly,
+            data.hidden,
+          ),
         );
       } catch (e) {
         sky.send("result", data.id, null, e.message);

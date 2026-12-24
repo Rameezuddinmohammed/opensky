@@ -176,6 +176,7 @@ function windows() {
   const standing = (window) =>
     !!window && !!visible(window) && !minimized(window) && !cloaked(window);
   let pinned = false;
+  let stackKernel, stackOpen, stackClose, stackImage;
   const affinity = lib.func(
     "int GetWindowDisplayAffinity(void *, _Out_ uint32_t *)",
   );
@@ -261,6 +262,52 @@ function windows() {
         if (pid.readUInt32LE() !== process.pid) return window;
       }
       return null;
+    },
+    // Every window in view, front to back, with its program's name and its
+    // frame in pixels. Opensky's own windows and ones that let clicks through
+    // don't cover anything. For keeping password managers out of pictures.
+    stack() {
+      const kernel = (stackKernel ??= ffi.load("kernel32.dll"));
+      const open = (stackOpen ??= kernel.func(
+        "void *OpenProcess(uint32_t, int, uint32_t)",
+      ));
+      const close = (stackClose ??= kernel.func("int CloseHandle(void *)"));
+      const image = (stackImage ??= kernel.func(
+        "int QueryFullProcessImageNameW(void *, uint32_t, void *, _Inout_ uint32_t *)",
+      ));
+      const names = new Map();
+      const nameOf = (pid) => {
+        if (names.has(pid)) return names.get(pid);
+        let name = "";
+        const handle = open(0x1000 /* QUERY_LIMITED_INFORMATION */, 0, pid);
+        if (handle)
+          try {
+            const path = Buffer.alloc(2048);
+            const size = [1024];
+            if (image(handle, 0, path, size))
+              name = path
+                .toString("utf16le", 0, size[0] * 2)
+                .split(/[\\/]/)
+                .pop();
+          } finally {
+            close(handle);
+          }
+        names.set(pid, name);
+        return name;
+      };
+      const found = [];
+      let window = highest(null);
+      for (let i = 0; window && i < 1000; i++, window = below(window, 2)) {
+        if (!standing(window)) continue;
+        if (long(window, -20) & 0x20 /* TRANSPARENT */) continue;
+        const pid = Buffer.alloc(4);
+        owner(window, pid);
+        const id = pid.readUInt32LE();
+        if (!id || id === process.pid) continue;
+        const frame = this.frameOf(window);
+        if (frame) found.push({ frame, name: nameOf(id), pid: id });
+      }
+      return found;
     },
     // The empty desktop. It covers every display.
     desktop: (window) =>

@@ -25,27 +25,57 @@ function detailRect(width, height, { x, y, w, h }) {
   };
 }
 
-function drawScreen(canvas, source, rect, detail = false) {
+// Paint the hidden parts of the screen black: password managers, as fractions
+// of the whole picture out of 1000. `rect` is the part of it drawn, in its
+// pixels, and `scale` how much smaller it was drawn. Round outwards.
+function blackOut(context, hidden, full, rect, scale) {
+  if (!hidden?.length) return;
+  context.save();
+  context.fillStyle = "#000";
+  for (const a of hidden) {
+    const left = Math.floor(((full.width * a.x) / 1000 - rect.x) * scale),
+      top = Math.floor(((full.height * a.y) / 1000 - rect.y) * scale);
+    const right = Math.ceil(
+        ((full.width * (a.x + a.w)) / 1000 - rect.x) * scale,
+      ),
+      bottom = Math.ceil(((full.height * (a.y + a.h)) / 1000 - rect.y) * scale);
+    if (right > left && bottom > top)
+      context.fillRect(left, top, right - left, bottom - top);
+  }
+  context.restore();
+}
+
+function drawScreen(canvas, source, rect, detail = false, hidden, full) {
   const { x, y, width, height } = rect;
   const scale = Math.min(1, 1440 / Math.max(width, height));
   const w = Math.max(1, Math.round(width * scale));
   const h = Math.max(1, Math.round(height * scale));
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
-  canvas.getContext("2d").drawImage(source, x, y, width, height, 0, 0, w, h);
+  const context = canvas.getContext("2d");
+  context.drawImage(source, x, y, width, height, 0, 0, w, h);
+  blackOut(context, hidden, full ?? rect, rect, w / width);
   return canvas.toDataURL("image/jpeg", detail ? 0.92 : 0.78);
 }
 
 // Freeze just this frame while encoding both images. Only the close-up goes
 // to the model. The overview stays local for focus and later click checks.
-function detailSample(canvas, video, box) {
+function detailSample(canvas, video, box, hidden) {
   const sample = new VideoFrame(video, { timestamp: 0 });
   try {
     const { displayWidth: width, displayHeight: height } = sample;
+    const full = { x: 0, y: 0, width, height };
     const { rect, region } = detailRect(width, height, box);
     return {
-      frame: drawScreen(canvas, sample, { x: 0, y: 0, width, height }),
-      image: drawScreen(document.createElement("canvas"), sample, rect, true),
+      frame: drawScreen(canvas, sample, full, false, hidden, full),
+      image: drawScreen(
+        document.createElement("canvas"),
+        sample,
+        rect,
+        true,
+        hidden,
+        full,
+      ),
       region,
     };
   } finally {
@@ -53,4 +83,4 @@ function detailSample(canvas, video, box) {
   }
 }
 if (typeof module !== "undefined")
-  module.exports = { detailRect, drawScreen, detailSample };
+  module.exports = { detailRect, drawScreen, detailSample, blackOut };

@@ -113,6 +113,7 @@ const {
   lostWindow,
   unsupported,
 } = require("./window-only");
+const { hiddenAreas, x11Stack } = require("./private-windows");
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
 const {
@@ -1086,6 +1087,7 @@ function settings() {
     soundWake: config.soundWake || "",
     soundTaught: !!cleanTemplate(config.soundTemplate),
     onlyMyVoice: config.onlyMyVoice === true,
+    hidePasswordManagers: config.hidePasswordManagers !== false,
     voiceTaught: voiceprint.valid(config.voiceprint),
     voiceStrictness: config.voiceStrictness || "relaxed",
     cursorSpeed: cursorSpeed(config),
@@ -2870,8 +2872,34 @@ async function takeMedia(kind, arg) {
   if (kind !== "frame" && kind !== "zoom") throw Error(unsupported);
   return windowOnly.read(() => captureMedia(kind, arg));
 }
+// Password managers in view, painted black in the picture. One window chosen
+// with “use this window” is shown as it is: they picked it. Without a list of
+// windows (Wayland), nothing is hidden.
+let stackFailed = false;
+async function passwordAreas(kind) {
+  if (
+    kind === "record" ||
+    windowOnly.active ||
+    compositor ||
+    config.hidePasswordManagers === false
+  )
+    return [];
+  try {
+    const stack = windows
+      ? driver.stack()
+      : mac
+        ? require("./controls/window-mac").stack(process.pid)
+        : ((await x11Stack()) ?? []).filter((w) => w.pid !== process.pid);
+    return hiddenAreas(stack, sharedArea());
+  } catch (e) {
+    if (!stackFailed) console.warn("Can't list windows to hide:", e.message);
+    stackFailed = true;
+    return [];
+  }
+}
 async function captureMedia(kind, arg) {
   if (driver.gnome && kind === "record") shared();
+  const hidden = await passwordAreas(kind);
   if (compositor && kind !== "record") {
     const img = await capture();
     if (kind === "zoom") return compositorDetail(img, arg);
@@ -2908,6 +2936,7 @@ async function captureMedia(kind, arg) {
       arg,
       windowOnly: windowOnly.active,
       fresh: driver.gnome && kind === "record",
+      hidden,
     });
   });
 }

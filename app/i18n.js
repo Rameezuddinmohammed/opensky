@@ -734,6 +734,9 @@ const korean = {
     "받아쓰기를 시작하지 못했습니다. 설정에서 음성을 확인한 뒤 다시 시도하세요.",
   "Right now your AI hears you directly, so this does nothing except in dictation.":
     "지금은 AI가 직접 듣고 있으므로 받아쓰기 외에는 작동하지 않습니다.",
+  "Hide password managers": "비밀번호 관리자 숨기기",
+  "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.":
+    "AI가 받는 모든 화면 사진에서 해당 창이 검게 가려집니다. 웹 페이지나 브라우저 확장 프로그램의 비밀번호는 가려지지 않습니다.",
   "Ask ChatGPT before you finish talking": "말을 마치기 전에 ChatGPT에 묻기",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "잠시 멈추면 ChatGPT가 지금까지 한 말로 시작합니다. 말이 확정될 때까지 아무것도 실행되지 않습니다. 요청마다 최대 2번 시도하며, 시도할 때마다 ChatGPT 요금제 사용량이 듭니다.",
@@ -1824,6 +1827,9 @@ const simplifiedChinese = {
     "无法开始听写。请在设置中检查语音，然后重试。",
   "Right now your AI hears you directly, so this does nothing except in dictation.":
     "目前由你的 AI 直接听你说话，所以除了听写之外它不起作用。",
+  "Hide password managers": "隐藏密码管理器",
+  "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.":
+    "在你的 AI 收到的每张画面中，这些窗口都会被涂黑。网页或浏览器扩展中的密码不会被隐藏。",
   "Ask ChatGPT before you finish talking": "说完之前就询问 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停顿时，ChatGPT 会根据你已说的内容开始处理。在你的话说定之前，不会执行任何操作。每个请求最多尝试 2 次，每次都会使用你的 ChatGPT 套餐额度。",
@@ -2957,6 +2963,9 @@ const traditionalChinese = {
     "無法開始聽寫。請在設定中檢查語音，然後再試一次。",
   "Right now your AI hears you directly, so this does nothing except in dictation.":
     "目前由你的 AI 直接聽你說話，所以除了聽寫之外它不會作用。",
+  "Hide password managers": "隱藏密碼管理器",
+  "Their windows are black in every picture your AI gets. Passwords in a web page or browser extension aren’t hidden.":
+    "在你的 AI 收到的每張畫面中，這些視窗都會被塗黑。網頁或瀏覽器擴充功能中的密碼不會被隱藏。",
   "Ask ChatGPT before you finish talking": "說完之前就詢問 ChatGPT",
   "When you pause, ChatGPT starts on what you said so far. Nothing runs until your words are final. Up to 2 tries per request, and each uses your ChatGPT plan.":
     "你停頓時，ChatGPT 會根據你已說的內容開始處理。在你的話說定之前，不會執行任何操作。每個請求最多嘗試 2 次，每次都會使用你的 ChatGPT 方案額度。",

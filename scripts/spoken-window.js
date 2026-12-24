@@ -49,6 +49,27 @@ fs.writeFileSync(
   }),
 );
 
+// A plain white X11 window with a class name. It says where it ended up.
+const x11Fixture = String.raw`
+import os, sys
+from Xlib import X, Xatom, display
+d = display.Display(); s = d.screen(); root = s.root
+name = sys.argv[1]; x, y, w, h = map(int, sys.argv[2:6])
+win = root.create_window(x, y, w, h, 0, s.root_depth, X.InputOutput, X.CopyFromParent,
+    background_pixel=s.white_pixel, event_mask=X.StructureNotifyMask | X.ExposureMask)
+win.set_wm_class(name.lower(), name)
+win.set_wm_name(name)
+win.set_wm_normal_hints(flags=3, x=x, y=y, width=w, height=h)
+win.change_property(d.intern_atom('_NET_WM_PID'), Xatom.CARDINAL, 32, [os.getpid()])
+win.map(); d.sync()
+while d.next_event().type != X.MapNotify:
+    pass
+import time; time.sleep(0.4)
+at = win.translate_coords(root, 0, 0)
+print('READY {"x":%d,"y":%d,"width":%d,"height":%d}' % (-at.x, -at.y, w, h), flush=True)
+sys.stdin.read()
+`;
+let lastPicture;
 const started = performance.now();
 const events = [];
 const log = (...parts) =>
@@ -127,6 +148,7 @@ globalThis.fetch = async (address, options) => {
   const done =
     !unsent && content.some?.(({ text }) => text?.startsWith("Updated"));
   const picture = content.find?.(({ image_url }) => image_url)?.image_url.url;
+  lastPicture = picture;
   const { width, height } = nativeImage.createFromDataURL(picture).getSize();
   seen = width / height;
   const call = {
@@ -910,6 +932,109 @@ async function verify() {
   );
   await quiet();
   steps = undefined;
+  // A password manager's window is black in the picture the AI gets. Another
+  // window just like it isn't. Mac apps are known by their bundle, which a
+  // check can't fake, so it runs on Windows and Linux.
+  if (!mac) {
+    const place = screen.getDisplayNearestPoint(editor);
+    const area = place.workArea;
+    const fixtures = [];
+    const open = (name, x, y) =>
+      new Promise((resolve, reject) => {
+        const [w, h] = [260, 150];
+        let child;
+        if (linux) {
+          child = spawn(
+            "python3",
+            ["-I", "-c", x11Fixture, name, x, y, w, h].map(String),
+            { stdio: ["pipe", "pipe", "inherit"] },
+          );
+        } else {
+          const exe = path.join(path.dirname(process.execPath), name + ".exe");
+          fs.rmSync(exe, { force: true });
+          fs.linkSync(process.execPath, exe);
+          fixtures.push(() => fs.rmSync(exe, { force: true }));
+          child = spawn(
+            exe,
+            [path.join(__dirname, "private-window-fixture.js"), x, y, w, h].map(
+              String,
+            ),
+            { stdio: ["pipe", "pipe", "inherit"] },
+          );
+        }
+        fixtures.unshift(() => child.stdin.end());
+        const timer = setTimeout(
+          () => reject(Error("The " + name + " window didn't open")),
+          15000,
+        );
+        child.stdout.setEncoding("utf8").on("data", (text) => {
+          const line = text.split("\n").find((l) => l.startsWith("READY "));
+          if (!line) return;
+          clearTimeout(timer);
+          resolve(JSON.parse(line.slice(6)));
+        });
+        child.on("error", reject);
+      });
+    // The shade of the middle of a window in the picture, 0 black, 255 white.
+    const shade = (picture, frame) => {
+      const image = nativeImage.createFromDataURL(picture);
+      const { width, height } = image.getSize();
+      const pixels = image.toBitmap();
+      const b = place.bounds;
+      let sum = 0,
+        count = 0;
+      for (let i = -4; i <= 4; i++)
+        for (let j = -4; j <= 4; j++) {
+          const px = Math.round(
+            ((frame.x + frame.width / 2 - b.x) / b.width) * width + i * 3,
+          );
+          const py = Math.round(
+            ((frame.y + frame.height / 2 - b.y) / b.height) * height + j * 3,
+          );
+          const at = (py * width + px) * 4;
+          sum += (pixels[at] + pixels[at + 1] + pixels[at + 2]) / 3;
+          count++;
+        }
+      return sum / count;
+    };
+    try {
+      const hidden = await open("KeePassXC", area.x + 30, area.y + 30);
+      const shown = await open("OpenskyPlain", area.x + 330, area.y + 30);
+      await wait(800);
+      words = "hello";
+      await scenario(
+        "a password manager is black in the picture",
+        {},
+        async () => {
+          await listen();
+          await speak();
+          await until(() => ended.length, "an end", 15000);
+          const dark = shade(lastPicture, hidden),
+            light = shade(lastPicture, shown);
+          log(
+            "password manager shade",
+            Math.round(dark),
+            "other",
+            Math.round(light),
+          );
+          assert(dark < 40, `The password manager shows, shade ${dark}`);
+          assert(light > 200, `The other window is hidden too, shade ${light}`);
+        },
+      );
+    } catch (error) {
+      console.log("FAIL a password manager is black in the picture");
+      console.log("     " + error.message);
+      failures.push("a password manager is black in the picture");
+    } finally {
+      for (const close of fixtures) {
+        try {
+          close();
+        } catch {}
+      }
+      await wait(500);
+    }
+    await quiet();
+  }
   // On Mac and Windows, the box that has the keyboard is only the cursor then.
   if (!second) {
     steps = undefined;
