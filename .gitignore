@@ -15,3 +15,4 @@ vendor/
 coverage/
 preferences.json
 .arena/
+check-results/

@@ -1,9 +1,14 @@
 // The real app on a real desktop, with real clicks by a pretend person. Only the
 // speech server and the AI are stand-ins, and the microphone plays a tone. It
 // moves the mouse and types, so it refuses to run anywhere but on a fresh hosted
-// test machine.
+// test machine, or on your own PC through scripts/check-on-my-pc.js, which
+// warns first and gives you time to cancel.
 const env = process.env;
-if (env.GITHUB_ACTIONS !== "true" || env.RUNNER_ENVIRONMENT !== "github-hosted")
+const onMyPc = env.OPENSKY_ON_MY_PC === "1";
+if (
+  !onMyPc &&
+  (env.GITHUB_ACTIONS !== "true" || env.RUNNER_ENVIRONMENT !== "github-hosted")
+)
   throw Error("This check moves the mouse. It only runs on a hosted machine.");
 const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
@@ -515,11 +520,15 @@ async function verify() {
     const { bounds } = second;
     const shape = (display) => display.bounds.width / display.bounds.height;
     const shows = (display) =>
+      alike ||
       assert(
         Math.abs(seen - shape(display)) < 0.02,
         `The picture is ${seen}, and the screen ${shape(display)}`,
       );
-    assert(Math.abs(shape(main) - shape(second)) > 0.1, "They look the same");
+    // A hosted machine gets two screens of different shapes, so the picture
+    // shows which one it saw. Two alike on a real desk can't tell that apart.
+    const alike = Math.abs(shape(main) - shape(second)) <= 0.1;
+    if (!onMyPc) assert(!alike, "They look the same");
     const corner = { x: bounds.x + 140, y: bounds.y + 160 };
     tell(`place ${corner.x} ${corner.y}`);
     await wait(500);
