@@ -2884,9 +2884,28 @@ async function capture(signal) {
 }
 // Every picture of the screen, without Opensky's own pointer in it.
 const media = (kind, arg) =>
-  unseen && kind !== "record"
-    ? unseen.read(() => takeMedia(kind, arg))
-    : takeMedia(kind, arg);
+  kind === "record"
+    ? takeMedia(kind, arg)
+    : withoutDrawings(() =>
+        unseen ? unseen.read(() => takeMedia(kind, arg)) : takeMedia(kind, arg),
+      );
+// Drawings that stay are for the person. Out of pictures, they don't count as a
+// change on the screen before the next step, and they don't hide what's under
+// them from the AI. They're back as soon as the picture is taken.
+async function withoutDrawings(picture) {
+  if (
+    !keptDrawings ||
+    !overlay ||
+    overlay.isDestroyed() ||
+    !overlay.isVisible()
+  )
+    return picture();
+  return marks.behind(async () => {
+    // A shared screen sends 24 pictures a second. Wait for one without them.
+    await delay(120);
+    return picture();
+  });
+}
 async function takeMedia(kind, arg) {
   if (!windowOnly.active) return captureMedia(kind, arg);
   if (kind !== "frame" && kind !== "zoom") throw Error(unsupported);

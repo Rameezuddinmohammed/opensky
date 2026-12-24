@@ -148,7 +148,8 @@ globalThis.fetch = async (address, options) => {
   const unsent = /was not sent|Click the box/.test(lastResult);
   if (/^Not sent\. Send one call/.test(lastResult))
     log("the AI hears its second call wasn't sent");
-  if (unsent) log("the AI hears that something wasn't sent");
+  if (unsent)
+    log("the AI hears that something wasn't sent: " + lastResult.slice(0, 300));
   const done =
     !unsent && content.some?.(({ text }) => text?.startsWith("Updated"));
   const picture = content.find?.(({ image_url }) => image_url)?.image_url.url;
