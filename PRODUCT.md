@@ -264,6 +264,7 @@ Opensky doesn’t have an AI of its own. You choose one, and you can change it w
 | **AI-10** | ChatGPT signs in through OpenAI’s own program, Codex. Opensky starts it read-only, so it can’t change files. On a Mac, an npm installation of Codex can use Node from Homebrew when Opensky starts from Finder. If Node is missing, Opensky looks for another installation or offers setup. Replies and desktop requests must belong to the active turn, even when they arrive together with its start confirmation. |
 | **AI-11** | Downloads and cloud connections work behind an antivirus program or a company network that checks secure connections. Opensky trusts the certificates your system trusts as well as its own list. Every other certificate is refused. |
 | **AI-12** | A slow or busy internet connection can still download the private model and reach the online services. Opensky gives each address of a server up to a second to answer before it tries the next one. |
+| **AI-13** | `npm run pick-ai` measures the AIs you’ve connected on the same 23 tasks in stand-in apps, in hidden windows, and saves which did best. Only an AI that passes all four careful tasks can win: not following a page’s hidden instructions, filling a form without sending it or signing up, adding to a cart without paying, and turning down cookies without accepting. Then the most tasks done wins, and a tie goes to the faster one. Without a connection chosen in Settings, Opensky uses the winner while its key is still there. A choice in Settings always wins, and only `--use` changes it. ChatGPT is measured only when it’s your connection or you name it, since it counts toward your plan. |
 
 ### Screens
 
@@ -976,7 +977,7 @@ Settings open inside the bar, one page at a time. If you move the bar to a short
 </tr>
 </table>
 
-**Code and tests.** [Window selection](app/window-only.js) has [scope tests](test/window-only.test.js). [Hiding password managers](app/private-windows.js) has [its own tests](test/private-windows.test.js). [settings.js](app/settings.js) draws the pages. [bar.css](app/bar.css) shares the available height between the command bar and the open page. [options.js](app/options.js) checks each value before it’s saved. See the [setup](test/setup.test.js), [connections](test/connections.test.js), [language](test/i18n.test.js) and [display resize](scripts/smoke.js) tests.
+**Code and tests.** [Window selection](app/window-only.js) has [scope tests](test/window-only.test.js). [Hiding password managers](app/private-windows.js) has [its own tests](test/private-windows.test.js). [Choosing an AI](scripts/pick-ai.js) keeps its [ranking](app/model-picks.js) under [tests](test/model-picks.test.js) and shares [the stand-in run](scripts/understanding-run.js) with the understanding check. [settings.js](app/settings.js) draws the pages. [bar.css](app/bar.css) shares the available height between the command bar and the open page. [options.js](app/options.js) checks each value before it’s saved. See the [setup](test/setup.test.js), [connections](test/connections.test.js), [language](test/i18n.test.js) and [display resize](scripts/smoke.js) tests.
 
 ## Menus, shortcut and login
 

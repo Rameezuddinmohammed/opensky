@@ -114,6 +114,7 @@ const {
   unsupported,
 } = require("./window-only");
 const { hiddenAreas, x11Stack } = require("./private-windows");
+const { readPicks, pickedProvider } = require("./model-picks");
 const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
 const {
@@ -233,8 +234,25 @@ setDefaultAutoSelectFamilyAttemptTimeout(1000);
 let locale = "en";
 const tr = (text, values) => translate(locale, text, values);
 let visibility;
+// Without a choice in Settings, the AI that did best in measured runs here.
+let measured;
+const pickedHere = () => {
+  measured ??= readPicks(app.getPath("userData")) ?? false;
+  return pickedProvider(
+    measured,
+    (id) =>
+      id === "chatgpt" ||
+      !!(
+        credentials(config, providerEnv)[id]?.saved ||
+        credentials(config, providerEnv)[id]?.env
+      ),
+  );
+};
 const provider = () =>
-  config.provider || availableKey(config, providerEnv) || "chatgpt";
+  config.provider ||
+  pickedHere() ||
+  availableKey(config, providerEnv) ||
+  "chatgpt";
 let auth;
 async function account(login) {
   auth?.close("Sign-in cancelled.");

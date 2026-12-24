@@ -45,7 +45,8 @@
     "bench:voice": "node scripts/voice-bench.js",
     "bench:rooms": "node scripts/room-check.js",
     "bench:loop": "node scripts/loop-bench.js",
-    "arena": "node scripts/arena.js"
+    "arena": "node scripts/arena.js",
+    "pick-ai": "node scripts/start.js scripts/pick-ai.js"
   },
   "build": {
     "appId": "app.opensky.desktop",
