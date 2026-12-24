@@ -237,7 +237,9 @@ let visibility;
 // Without a choice in Settings, the AI that did best in measured runs here.
 let measured;
 const pickedHere = () => {
-  measured ??= readPicks(app.getPath("userData")) ?? false;
+  // Before the settings are read, there's nothing to go by yet.
+  if (!configPath) return null;
+  measured ??= readPicks(path.dirname(configPath)) ?? false;
   return pickedProvider(
     measured,
     (id) =>

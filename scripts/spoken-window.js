@@ -89,6 +89,8 @@ setTimeout(() => {
 // last picture it got.
 let words = "";
 let steps;
+// The AI sends the same call twice in one reply.
+let twice = false;
 let seen;
 let asked = 0;
 let thinks = 900;
@@ -144,6 +146,8 @@ globalThis.fetch = async (address, options) => {
   const { content } = sent.at(-1);
   // It decides the same again when nothing was sent, or when the text wasn't.
   const unsent = /was not sent|Click the box/.test(lastResult);
+  if (/^Not sent\. Send one call/.test(lastResult))
+    log("the AI hears its second call wasn't sent");
   if (unsent) log("the AI hears that something wasn't sent");
   const done =
     !unsent && content.some?.(({ text }) => text?.startsWith("Updated"));
@@ -166,7 +170,12 @@ globalThis.fetch = async (address, options) => {
       {
         message: done
           ? { role: "assistant", content: "Done." }
-          : { role: "assistant", tool_calls: [call] },
+          : {
+              role: "assistant",
+              tool_calls: twice
+                ? [call, { ...call, id: call.id + "b" }]
+                : [call],
+            },
       },
     ],
   });
@@ -932,6 +941,19 @@ async function verify() {
   );
   await quiet();
   steps = undefined;
+  // Two calls in one reply: the first runs once, and the AI hears the second
+  // wasn't sent, so the text is typed once and not twice.
+  twice = true;
+  await scenario("two calls at once run only the first", {}, async () => {
+    await listen();
+    await speak();
+    await until(() => ended.length, "an end", 15000);
+    assert(
+      events.some((e) => e.includes("second call wasn't sent")),
+      "The AI never heard that the second call wasn't sent",
+    );
+  });
+  twice = false;
   // A password manager's window is black in the picture the AI gets. Another
   // window just like it isn't. Mac apps are known by their bundle, which a
   // check can't fake, so it runs on Windows and Linux.
